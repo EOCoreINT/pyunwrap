@@ -34,6 +34,7 @@ classifiers = [
 
 dependencies = [
     "torch>=2.1",
+    "torchvision",
     "rasterio>=1.3",
     "geopandas>=0.14",
     "numpy>=1.24",
@@ -89,6 +90,21 @@ docs = [
     "nbsphinx>=0.9",  # renders the pre-executed example notebooks; requires
     # a system 'pandoc' install (not a pip package) -- see .readthedocs.yaml's
     # apt_packages for the hosted build, or `apt install pandoc` locally.
+]
+
+all = [
+    # maps
+    "folium>=0.15",
+    "leafmap>=0.30",
+    # deploy
+    "openvino>=2023.2",
+    "onnx>=1.16",
+    "onnxconverter-common>=1.14",
+    "onnxscript>=0.1",
+    # notebooks
+    "jupyter>=1.0",
+    "ipykernel>=6.29",
+    
 ]
 
 [project.urls]

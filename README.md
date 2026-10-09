@@ -5,7 +5,7 @@
   <img src="assets/logo-horizontal.svg" alt="pyunwrap" width="420">
 </picture>
 
-**A hybrid, regime-aware InSAR phase unwrapper — classical where classical is strong, learned where it isn't.**
+**InSAR phase unwrapping by predicting the integer ambiguity: the wrap identity holds by construction.**
 
 [![PyPI](https://img.shields.io/pypi/v/pyunwrap-insar.svg)](https://pypi.org/project/pyunwrap-insar/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -18,11 +18,13 @@
 
 [Why this exists](#why-this-exists) ·
 [How it works](#how-it-works) ·
+[Synthetic data](#synthetic-data-engine) ·
+[Curriculum](#staged-curriculum-training) ·
+[Honest evaluation](#how-we-judge-a-model-honestly) ·
 [Hybrid unwrapping](#hybrid-unwrapping) ·
 [Install](#installation) ·
 [Quickstart](#quickstart) ·
 [Notebooks](#notebooks) ·
-[Architecture](#architecture) ·
 [Docs](https://pyunwrap.readthedocs.io) ·
 [Citation](#citation)
 
@@ -30,45 +32,53 @@
 
 ---
 
-`pyunwrap` unwraps Interferometric Synthetic Aperture Radar (InSAR) phase —
-the core measurement behind satellite-based ground-deformation monitoring.
-It is **not** a claim to replace classical unwrapping (SNAPHU) everywhere —
-this project's own benchmarks (see [`docs/experiments.md`](docs/experiments.md))
-show classical unwrapping winning on most scenes tested, and a learned
-model winning reliably in exactly one regime: low-coherence decorrelation,
-where classical statistical-cost unwrapping's core assumption breaks down
-hardest. `pyunwrap`'s actual goal, reframed directly from that evidence, is
-a **hybrid, regime-aware unwrapper**: route each region of a scene to
-whichever method is actually good there, rather than asking one method to
-be universally best.
+`pyunwrap` is a research package for unwrapping Interferometric Synthetic
+Aperture Radar (InSAR) phase, the core measurement behind satellite-based
+ground-deformation monitoring. A deep network (`AmbiguityNet`) predicts the
+**integer number of phase cycles** at every pixel, and the unwrapped phase is
+rebuilt from it. Because of that design, the output always re-wraps to exactly
+the observed interferogram.
+
+![Synthetic interferograms from three deformation models: rainbow fringes, SAR intensity, coherence-weighted phase and the true ground motion](assets/fig_interferogram_gallery.png)
+
+*Synthetic C-band interferograms from the package's generator (Gaussian bowl,
+Okada fault, Mogi volcano, and a no-deformation control). One colour cycle is
+one fringe, 2.77 cm of line-of-sight motion. Bottom row: the true ground
+motion the network never sees.*
+
+> [!IMPORTANT]
+> **Status in one paragraph.** The pipeline is implemented and tested end to
+> end, but the model is **not yet a replacement for SNAPHU**, and the claim in
+> earlier versions of this README that the learned model "wins in low
+> coherence" has been **withdrawn**: a trivial *do-nothing* predictor
+> (`k = 0` everywhere) reproduces those wins, so they did not show learning.
+> Details and the current numbers are under
+> [How we judge a model honestly](#how-we-judge-a-model-honestly) and
+> [Project status](#project-status).
 
 ## Why this exists
 
-Every classical phase-unwrapping algorithm — branch-cut methods, minimum-cost
-flow (the approach behind SNAPHU, the field's long-standing reference tool),
-Goldstein's algorithm — rests on one assumption: that the true phase gradient
-between adjacent pixels never exceeds `π` radians (the Nyquist/Itoh
-condition). Two situations break that assumption in practice:
+Every classical phase-unwrapping algorithm (branch-cut methods,
+minimum-cost flow as in SNAPHU, Goldstein's algorithm) rests on one
+assumption: the true phase gradient between adjacent pixels never exceeds `π`
+radians (the Nyquist/Itoh condition). Two situations break it in practice:
 
-- **Low coherence.** Vegetation, water, and temporal decorrelation add
-  near-random phase noise. Once the local gradient becomes unreliable,
-  branch-cut and MCF methods don't just get that one pixel wrong — they
-  propagate the error across the connected region downstream of it.
-- **Steep deformation gradients.** Earthquakes, volcanic inflation, and
-  mining subsidence can produce genuine phase gradients that exceed `π`
-  radians per pixel near the source. No amount of algorithmic cleverness
-  recovers this from the wrapped phase alone without an external prior —
-  which is exactly the gap a learned model can fill.
+- **Low coherence.** Vegetation, water and temporal decorrelation add
+  near-random phase noise. Once the local gradient is unreliable, branch-cut
+  and MCF methods propagate the error across the connected region downstream.
+- **Steep deformation gradients.** Earthquakes, volcanic inflation and mining
+  subsidence can produce genuine gradients above `π` radians per pixel near
+  the source. This cannot be recovered from the wrapped phase alone without a
+  prior, which is the gap a learned model could in principle fill.
 
-`pyunwrap` targets both regimes directly, and does so without inheriting the
-most common failure mode of naive deep-learning approaches to this problem:
-regressing the unwrapped phase directly gives a network no reason to respect
-`wrap(prediction) == observed_phase`. Predicting the integer ambiguity
-instead makes that identity a mathematical guarantee, not a hope.
+`pyunwrap` targets both regimes without inheriting the most common failure
+mode of naive deep-learning approaches: regressing the unwrapped phase gives a
+network no reason to respect `wrap(prediction) == observed_phase`. Predicting
+the integer ambiguity makes that identity a mathematical guarantee.
 
 ## How it works
 
-`AmbiguityNet` outputs a continuous ambiguity prediction, rounds it via a
+`AmbiguityNet` outputs a continuous ambiguity prediction, rounds it with a
 straight-through estimator, and reconstructs phase directly:
 
 ```
@@ -78,34 +88,128 @@ straight-through estimator, and reconstructs phase directly:
 | Approach | Failure mode |
 |---|---|
 | Regress `φ` directly | Nothing constrains `wrap(prediction) == ψ`; the network can output any real value |
-| **Predict `k` (this package)** | `wrap(ψ + 2π·round(k̂)) == ψ` holds by construction — the network only has to get the *integer cycle count* right |
+| **Predict `k` (this package)** | `wrap(ψ + 2π·round(k̂)) == ψ` holds by construction; the network only has to get the *integer cycle count* right |
 
-That single design decision shapes everything downstream: training uses a
-physics-informed loss with a component that's provably near-zero regardless
-of prediction quality (documented explicitly, not hidden — see
-[`pyunwrap/models/losses.py`](pyunwrap/models/losses.py)); tiled inference
+![Observed interferogram, the re-wrapped prediction and their difference, at the 1e-16 rad floating-point level](assets/fig_physics_identity.png)
+
+*The physics identity in action: re-wrapping the predicted unwrapped phase
+reproduces the observed interferogram to 8.9e-16 rad. This figure shows that
+the output is **self-consistent**, which is guaranteed by the design. It says
+nothing about whether the cycle counts are **correct**; that is what the
+evaluation below is for.*
+
+Two consequences shape the rest of the code: training uses a physics-informed
+loss with a component that is provably near-zero regardless of prediction
+quality (documented explicitly in
+[`pyunwrap/models/losses.py`](pyunwrap/models/losses.py)), and tiled inference
 merges the **integer ambiguity map** across overlapping patches, never the
-phase itself, because averaging phase directly across a tile boundary can
-silently produce a value that satisfies no physical interferogram.
+phase itself, because averaging phase across a tile boundary can silently
+produce a value that satisfies no physical interferogram.
+
+## Synthetic data engine
+
+[`pyunwrap.synthetic`](pyunwrap/synthetic/generator.py) generates
+interferograms with exactly known ground truth: Gaussian subsidence bowls, a
+from-scratch Okada (1985) rectangular-fault dislocation, a Mogi (1958)
+volcanic point source, DEM-driven topographic phase, Kolmogorov-spectrum
+atmospheric turbulence, orbital ramps, and coherence-dependent decorrelation
+noise. A pseudo-real strategy rewraps real L-band (ALOS-2) unwrapped phase
+into simulated C-band data to help bridge the sim-to-real gap.
+
+![Anatomy of a composite scene: three deformation sources, nuisance phase, coherence with patches and lakes, and the final interferogram](assets/fig_scene_anatomy.png)
+
+*Anatomy of one composite training scene: three sources are summed, then
+topography, atmosphere and an orbital ramp are added, coherence is degraded by
+patches, lakes and steep fringes, and the result is wrapped.*
+
+The advanced notebook builds composite scenes with domain randomisation (X, C
+and L band, incidence angle, heading, ±25 % parameter jitter) under an
+**ambiguity budget**: every scene keeps `max |k| ≤ 8`, matching the output
+range of the network, so no label is unreachable by construction.
+
+## Staged curriculum training
+
+Training starts on clean, wrapped scenes and adds difficulty in stages. The
+easy and moderate bowls are sized in **fringes**, not metres, so every scene
+is guaranteed to wrap in every band (an early version used a fixed 2 cm bowl,
+which barely wrapped at C-band and almost never in L-band, so the "easy" tier
+taught nothing but `k = 0`).
+
+![Easy, moderate and hard composite scenes in C and L band: rainbow interferogram, coherence view, true unwrapped phase and true integer ambiguity](assets/fig_curriculum_stages.png)
+
+*The three stages in C and L band. Easy: one source, coherence 0.95, no
+atmosphere. Moderate: two sources, coherence 0.70. Hard: three sources,
+coherence ≈ 0.4, lakes, patches, steep fringes (Nyquist violations ≈ 30 %).
+Bottom row: the integer ambiguity map `k` the network must predict.*
+
+| Stage | Starts | Sources | Coherence | Nuisance |
+|---|---|---|---|---|
+| Easy | epoch 1 | bowl (2–4 fringes) | 0.95 | none |
+| Moderate | epoch 5 | bowl (3–6 fringes) + deep Okada fault | 0.70 | mild atmosphere |
+| Hard | epoch 10 | bowl + shallow Okada + Mogi | 0.40 | patches, lakes, strong atmosphere, ramp, baseline |
+
+The library also provides **curriculum replay**
+([`pyunwrap.training.curriculum`](pyunwrap/training/curriculum.py)): every
+epoch draws a fixed-proportion mixture of easy/moderate/hard tiles, with
+automatic forgetting detection. Optional SNAPHU pseudo-ground-truth
+fine-tuning on real data is supported through
+[`pyunwrap.utils.snaphu_integration`](pyunwrap/utils/snaphu_integration.py).
+
+## How we judge a model honestly
+
+Two facts make naive evaluation misleading, and the package's reporting is
+built around them.
+
+**1. The absolute cycle count is unobservable.** Shifting a whole scene by *n*
+cycles leaves the wrapped phase unchanged, so no model can know the absolute
+level. Every score is therefore computed **after removing each tile's
+whole-cycle offset**, and the advanced notebook trains with an
+offset-invariant loss (and checks numerically that the loss is unchanged when
+the target is shifted by a constant).
+
+**2. A model must beat "do nothing".** Predicting `k = 0` everywhere is
+already right on a large share of pixels in gentle scenes. The headline
+metric is therefore **skill**:
+
+```
+skill = 1 − RMSE(model) / RMSE(do-nothing)        (offset-corrected, in radians)
+```
+
+`0 %` means no better than guessing zero; `100 %` is perfect; negative is
+worse. The notebook also reports a per-stage **ceiling** (the skill of an
+oracle that knows the noise-free cycle count) so a number can be read against
+what is achievable.
+
+> [!NOTE]
+> Earlier benchmarks in [`docs/experiments.md`](docs/experiments.md) compared
+> only against SNAPHU and a scikit-image fallback and had no do-nothing
+> column. Re-checking them, the "learned model wins at low coherence" result
+> is matched by the do-nothing predictor, scene by scene. Treat those
+> benchmark conclusions as **superseded** until they are re-run with a
+> do-nothing baseline.
 
 ## Hybrid unwrapping
 
 [`pyunwrap.inference.hybrid.HybridUnwrapper`](pyunwrap/inference/hybrid.py)
-routes each pixel to whichever method this project's own benchmarks show
-winning there, rather than asking one method to win everywhere:
+routes each pixel to a classical or a learned method by local regime:
 
-| Regime | Routed to | Why |
+| Regime | Routed to | Intended reason |
 |---|---|---|
-| High coherence, low gradient | Classical (SNAPHU, or a scikit-image fallback if SNAPHU isn't installed) | Mature, fast, and already reliable here |
-| Low coherence / high decorrelation | Learned model | This project's own benchmarks show it winning specifically here |
-| High coherence **and** high gradient (optional, via `high_gradient_threshold`) | Confidence-weighted blend | Steep gradients can violate the Nyquist assumption even at high coherence |
+| High coherence, low gradient | Classical (SNAPHU, or a scikit-image fallback) | Mature, fast, reliable here |
+| Low coherence / high decorrelation | Learned model | Where classical cost models are least reliable |
+| High coherence **and** high gradient (optional) | Confidence-weighted blend | Steep gradients can violate Nyquist even at high coherence |
 
-The merge never averages raw phase values directly — that would not, in
-general, satisfy `wrap(merged_phase) == observed_phase`. Both methods'
-results are first converted to their own integer ambiguity maps, blended
-*there*, and the final phase is reconstructed as `wrapped_phase +
-2π·round(k_merged)` — satisfying the wrap identity exactly, by
-construction, regardless of how the two `k` maps were merged.
+> [!WARNING]
+> The routing rule for the low-coherence regime was motivated by the
+> withdrawn benchmark result above. It is kept as a design option, not as a
+> demonstrated advantage. Use `--no-hybrid` / the learned model alone, or
+> classical alone, until a model that beats the do-nothing baseline in that
+> regime exists.
+
+The merge never averages raw phase. Both methods' results are converted to
+integer ambiguity maps, blended *there*, and the final phase is rebuilt as
+`wrapped_phase + 2π·round(k_merged)`, so the wrap identity holds exactly
+regardless of how the two maps were merged.
 
 ```python
 from pyunwrap.inference.hybrid import HybridUnwrapper
@@ -114,85 +218,49 @@ hybrid = HybridUnwrapper(learned_unwrapper)  # auto-selects SNAPHU or a scikit-i
 result = hybrid.unwrap("wrapped.tif", "coherence.tif", "amplitude.tif")
 result.save_geotiff("unwrapped.tif")
 # result.regime_mask / .provenance_mask / .confidence_map / .uncertainty_map
-# are also available, so you can see exactly which method produced which region.
+# are also available, so you can see which method produced which region.
 ```
 
-Benchmarking follows the same principle:
 [`pyunwrap.analytics.benchmark.generate_regime_report`](pyunwrap/analytics/benchmark.py)
-explicitly reports which scenes classical wins, which the learned model
-wins, which the hybrid router wins, and which are inconclusive — never a
-single aggregate score that would hide which regime is actually driving
-any claimed advantage.
+reports which scenes each method wins, scene by scene, instead of one
+aggregate score.
 
 ## Key features
 
-**Synthetic data engine** ([`pyunwrap.synthetic`](pyunwrap/synthetic/generator.py))
-— Gaussian subsidence bowls, a from-scratch Okada (1985) rectangular fault
-dislocation model, a Mogi (1958) volcanic point source, DEM-driven
-topographic phase, Kolmogorov-spectrum atmospheric turbulence, orbital
-ramps, coherence-dependent decorrelation noise, and a pseudo-real strategy
-that rewraps real L-band (ALOS-2) unwrapped phase into simulated C-band data
-to help bridge the sim-to-real gap.
+**Real-data + synthetic-injection pipeline**
+([`pyunwrap.data.real_injection`](pyunwrap/data/real_injection.py)): inject
+synthetic deformation (Gaussian bowl, Mogi, Okada, orbital ramp or a
+nonlinear transient) with exactly known ground truth into a real (or
+real-like) wrapped-phase/amplitude/coherence stack, preserving real speckle
+and decorrelation texture. Spatially-blocked splitting prevents pixel-level
+leakage between train/val/test.
 
-**Real-data + synthetic-injection pipeline** ([`pyunwrap.data.real_injection`](pyunwrap/data/real_injection.py))
-— rather than training exclusively on fully synthetic scenes, inject
-synthetic deformation (Gaussian bowl, Mogi, Okada, orbital ramp, or a
-nonlinear transient model) with an exactly-known ground truth into a real
-(or real-like) wrapped-phase/amplitude/coherence stack, preserving real
-speckle and decorrelation texture that a synthetic generator only
-approximates. Spatially-blocked train/val/test splitting prevents pixel-
-level leakage between splits, and outputs are cached by a hash of the
-injection config.
+**`AmbiguityNet`** ([`pyunwrap.models`](pyunwrap/models/ambiguity_net.py)): a
+ResNet-34-encoder U-Net (about 24 M parameters) with a dual head, the integer
+ambiguity map via a straight-through rounding layer and an auxiliary
+residue-probability map, plus `Dropout2d` layers for Monte Carlo Dropout
+uncertainty. Trained with a physics-informed loss (ambiguity regression,
+re-wrap consistency, ambiguity-map residue penalty, and an optional
+coherence-weighted edge-preserving smoothness term).
 
-**`AmbiguityNet`** ([`pyunwrap.models`](pyunwrap/models/ambiguity_net.py))
-— a ResNet-34-encoder U-Net with a dual head: the integer ambiguity map via
-a straight-through-estimator rounding layer, and an auxiliary residue-
-probability map for uncertainty. Trained with a physics-informed loss
-(ambiguity regression, re-wrap consistency, coherence-weighted smoothness,
-ambiguity-map residue penalty, and an optional edge-preserving
-`CoherenceWeightedPhaseSmoothnessLoss` that penalizes incoherent phase in
-high-coherence regions without over-smoothing genuine deformation edges).
+**Production inference** ([`pyunwrap.inference`](pyunwrap/inference/unwrapper.py)):
+tiled processing of arbitrarily large interferograms with edge-aware,
+residue-probability-weighted merging of the ambiguity map, test-time
+augmentation over the eight dihedral views (integer median), Monte Carlo
+Dropout uncertainty, and an ONNX Runtime → OpenVINO fallback chain for
+deployment without PyTorch.
 
-**Curriculum training with replay** ([`pyunwrap.training`](pyunwrap/training/trainer.py),
-[`pyunwrap.training.curriculum`](pyunwrap/training/curriculum.py))
-— the original 3-stage sequential curriculum (high-coherence/low-gradient
-→ moderate → full difficulty) is joined by an optional **curriculum
-replay** mode: every epoch draws a fixed-proportion mixture of
-easy/moderate/hard tiles instead of a strict stage handoff, with automatic
-forgetting detection that increases the easy-tile replay fraction if
-easy-tier validation performance degrades. This exists because the
-sequential curriculum was found, on a real training run, to cause
-catastrophic forgetting of easy-regime performance once the hardest stage
-took over every epoch — see [`docs/experiments.md`](docs/experiments.md).
-Optional SNAPHU pseudo-ground-truth fine-tuning on real data is a
-genuinely working feature, not just a code path: see
-[`pyunwrap.utils.snaphu_integration`](pyunwrap/utils/snaphu_integration.py),
-which runs real SNAPHU unwrapping and filters out any region SNAPHU itself
-wasn't confident enough to trust as ground truth.
+**Scientific analytics** ([`pyunwrap.analytics`](pyunwrap/analytics/)):
+residue detection and clustering, Nyquist gradient-violation mapping,
+error-distribution statistics, Grad-CAM and Integrated-Gradients
+explainability, uncertainty-calibration diagrams, and an offset-corrected,
+regime-separated benchmark harness.
 
-**Production inference** ([`pyunwrap.inference`](pyunwrap/inference/unwrapper.py))
-— tiled processing of arbitrarily large interferograms with edge-aware,
-residue-probability-weighted smart merging of the ambiguity map, Monte
-Carlo Dropout uncertainty, and an ONNX Runtime → OpenVINO backend fallback
-chain for deployment without a PyTorch dependency. Sits underneath the
-[hybrid unwrapper](#hybrid-unwrapping) as the "learned" side of the route.
-
-**Scientific analytics** ([`pyunwrap.analytics`](pyunwrap/analytics/))
-— Goldstein-style residue detection and clustering, Nyquist
-gradient-violation mapping, error-distribution statistics, Grad-CAM and
-Integrated-Gradients explainability, uncertainty-calibration reliability
-diagrams, and a fair, offset-corrected, **regime-separated**
-[benchmark harness](pyunwrap/analytics/benchmark.py) against classical
-SNAPHU unwrapping and the hybrid router, on data with exactly known
-ground truth.
-
-**Visualization & reporting** ([`pyunwrap.visualization`](pyunwrap/visualization/))
-— interactive Plotly 3D phase surfaces and heatmaps, a folium
-swipe-comparison map, and a self-contained, Jinja2-templated HTML report
-tying every stage together.
+**Visualization & reporting** ([`pyunwrap.visualization`](pyunwrap/visualization/)):
+interactive Plotly 3D phase surfaces and heatmaps, a folium swipe-comparison
+map, and a self-contained HTML report.
 
 ## Architecture
-
 
 ```
 InSARSyntheticGenerator ──┐                     real GeoTIFFs
@@ -205,29 +273,24 @@ InSARSyntheticGenerator ──┐                     real GeoTIFFs
                            │                                │
                            ▼                                ▼
                    Trainer.fit()  ──── AmbiguityNet ──── smart ambiguity-map
-                  (curriculum,          (this is the        merging (never
-                   physics loss)        same model)          the phase)
+                  (curriculum,          (the same           merging (never
+                   physics loss)         model)              the phase)
                                                               │
                                                               ▼
                                                     unwrapped phase +
                                                     analytics + report
 ```
 
-See [`docs/architecture.md`](docs/architecture.md) for the full
-module-by-module reference and a longer explanation of the physics
-invariant every stage is built around.
+See [`docs/architecture.md`](docs/architecture.md) for the module-by-module
+reference.
 
 ## Installation
 
-From PyPI (the package is distributed as `pyunwrap-insar`; the importable
-module is still `pyunwrap`):
+From PyPI (distributed as `pyunwrap-insar`; the importable module is
+`pyunwrap`):
 
 ```bash
 pip install pyunwrap-insar
-```
-
-```python
-from pyunwrap.synthetic.generator import InSARSyntheticGenerator  # same import either way
 ```
 
 From source, for development:
@@ -238,7 +301,7 @@ cd pyunwrap
 pip install -e .
 ```
 
-Optional extras, installed as needed:
+Optional extras:
 
 | Extra | Adds | Use case |
 |---|---|---|
@@ -246,13 +309,19 @@ Optional extras, installed as needed:
 | `maps` | `folium`, `leafmap` | Interactive map visualization |
 | `deploy` | `openvino`, `onnx`, `onnxconverter-common`, `onnxscript` | ONNX export, OpenVINO inference |
 | `notebooks` | `jupyter`, `ipykernel` | Running the example notebooks |
-| `snaphu` | `snaphu` (official isce-framework bindings) | SNAPHU pseudo-ground-truth fine-tuning, benchmarking |
-| `docs` | `sphinx`, `furo`, `myst-parser`, `nbsphinx`, ... | Building the [documentation site](https://pyunwrap.readthedocs.io) locally |
+| `snaphu` | `snaphu` (isce-framework bindings) | SNAPHU pseudo-ground-truth fine-tuning, benchmarking |
+| `docs` | `sphinx`, `sphinx-rtd-theme`, `myst-parser`, `nbsphinx`, ... | Building the [documentation site](https://pyunwrap.readthedocs.io) locally |
 
 ```bash
 pip install -e ".[dev,maps,deploy,notebooks,snaphu]"   # everything, from source
-pip install "pyunwrap-insar[maps,snaphu]"               # extras also work from PyPI, using the distribution name
+pip install "pyunwrap-insar[maps,snaphu]"               # extras also work from PyPI
 ```
+
+> [!TIP]
+> On Python 3.14, PyTorch `DataLoader` workers default to the `forkserver`
+> start method, which cannot pickle open HDF5 handles. If you wrap your own
+> HDF5 dataset, set `multiprocessing.set_start_method("fork")` or open the
+> file lazily inside each worker.
 
 ## Quickstart
 
@@ -261,11 +330,11 @@ from pyunwrap.synthetic.generator import InSARSyntheticGenerator
 from pyunwrap.models.ambiguity_net import AmbiguityNet
 from pyunwrap.inference.unwrapper import PhaseUnwrapper
 
-# Generate a synthetic training sample (Mogi volcanic source deformation).
+# Generate a synthetic sample (Mogi volcanic source deformation).
 gen = InSARSyntheticGenerator(size=256, seed=42)
 sample = gen.generate_sample(deformation_type="mogi")
 
-# Run tiled inference on a real interferogram with a trained model.
+# Tiled inference on an interferogram with a trained model.
 model = AmbiguityNet(pretrained=False, k_max=10.0)  # or load your own checkpoint
 unwrapper = PhaseUnwrapper(model=model, device="cuda")
 result = unwrapper.unwrap(
@@ -289,14 +358,14 @@ pyunwrap-train \
   --out-dir runs/pyunwrap_v1
 ```
 
-Or from a real (or real-like) data stack instead of pre-built HDF5 tiles,
-via the [real-data injection pipeline](#hybrid-unwrapping):
+Or from a real (or real-like) data stack, via the
+[real-data injection pipeline](#key-features):
 
 ```bash
 pyunwrap-train --real-data-path ./my_real_stack/ --epochs 60 --out-dir runs/pyunwrap_v1
 ```
 
-Hybrid inference from the command line:
+Inference from the command line:
 
 ```bash
 pyunwrap-unwrap \
@@ -307,30 +376,34 @@ pyunwrap-unwrap \
 
 ## Notebooks
 
-Three notebooks in [`notebooks/`](notebooks/) walk through the package
-hands-on, checked in **pre-executed with real outputs** so they're readable
-without running anything:
+The notebooks in [`notebooks/`](notebooks/) walk through the package
+hands-on. The first three are checked in **pre-executed with real outputs**:
 
-- [`01_training_pipeline.ipynb`](notebooks/01_training_pipeline.ipynb) —
-  the complete training chain: synthetic data, tiling, `AmbiguityNet` +
-  `Trainer`, training curves, and predicted-vs-ground-truth comparison.
-- [`02_full_pipeline.ipynb`](notebooks/02_full_pipeline.ipynb) — the
-  complete end-to-end chain: a deformation-model gallery, tiling and
-  augmentation visualized, a full curriculum training run with every loss
-  component plotted, tiled inference on real GeoTIFFs, residue/Nyquist/error
-  analytics, Grad-CAM and Integrated-Gradients explainability, 3D and
-  interactive-map visualization, ONNX deployment with a numerical
-  PyTorch-vs-ONNX agreement check, and the final HTML report.
-- [`03_training_bug_and_fix.ipynb`](notebooks/03_training_bug_and_fix.ipynb) —
-  a genuine debugging record: a real LR-schedule bug found on a completed
-  60-epoch curriculum run, the fix, a controlled before/after benchmark
-  against SNAPHU, and an honest attempt to reproduce a second finding (the
-  fix's catastrophic-forgetting side effect) that **does not cleanly
-  replicate** at a different scale — reported as such, not smoothed over.
-  See [`docs/experiments.md`](docs/experiments.md) for the original,
-  larger-scale results this notebook partially reproduces, and the
-  companion `resumable_train_v2.py` script it uses for chunked, resumable
-  training on a single CPU core.
+- [`01_training_pipeline.ipynb`](notebooks/01_training_pipeline.ipynb): the
+  training chain: synthetic data, tiling, `AmbiguityNet` + `Trainer`, training
+  curves, predicted-vs-truth comparison.
+- [`02_full_pipeline.ipynb`](notebooks/02_full_pipeline.ipynb): the
+  end-to-end chain: deformation-model gallery, tiling and augmentation,
+  curriculum training with every loss component plotted, tiled inference on
+  GeoTIFFs, residue/Nyquist/error analytics, Grad-CAM and Integrated
+  Gradients, 3D and interactive-map visualization, ONNX deployment with a
+  PyTorch-vs-ONNX agreement check, and the HTML report.
+- [`03_training_bug_and_fix.ipynb`](notebooks/03_training_bug_and_fix.ipynb):
+  a debugging record: a real LR-schedule bug found on a completed 60-epoch
+  run, the fix, and a before/after benchmark. It also reports a second
+  finding that does not cleanly replicate at a different scale.
+- [`07_advanced_gpu_pipeline.ipynb`](notebooks/07_advanced_gpu_pipeline.ipynb):
+  the GPU pipeline with the staged curriculum, fringe-sized scenes, an
+  offset-invariant loss (with a numerical check), the skill metric with
+  do-nothing and ceiling baselines, an easy-only diagnostic switch, tiled
+  inference, analytics and the HTML report. It ships without outputs; run it
+  on a GPU (about 16 minutes for 60 epochs on an RTX 3060 Laptop, 0.96 GB peak
+  memory at the default batch size).
+
+> [!NOTE]
+> Notebooks 01-03 were written before the do-nothing baseline was added. Their
+> benchmark comparisons against SNAPHU should be read with the caveat in
+> [How we judge a model honestly](#how-we-judge-a-model-honestly).
 
 ```bash
 pip install -e ".[dev,maps,notebooks]"
@@ -339,16 +412,15 @@ jupyter notebook notebooks/
 
 ## Documentation
 
-The full documentation site — installation, quickstart, the architecture
-guide, both tutorial notebooks rendered with their real outputs, and the
-complete API reference generated from source — is built with Sphinx and
-hosted at **[pyunwrap.readthedocs.io](https://pyunwrap.readthedocs.io)**.
+The full documentation site (installation, quickstart, architecture guide,
+tutorial notebooks rendered with their outputs, and the API reference
+generated from source) is built with Sphinx and hosted at
+**[pyunwrap.readthedocs.io](https://pyunwrap.readthedocs.io)**.
 
 > [!NOTE]
-> The Read the Docs badge/link above will show as unbuilt until the project
-> is activated at readthedocs.org under whichever account hosts this repo —
-> the `.readthedocs.yaml` config and full `docs/` source are ready to go as
-> soon as that's done.
+> The Read the Docs badge/link will show as unbuilt until the project is
+> activated at readthedocs.org under whichever account hosts this repo; the
+> `.readthedocs.yaml` config and `docs/` source are ready.
 
 Build it locally:
 
@@ -368,12 +440,9 @@ pytest --cov=pyunwrap --cov-report=term-missing
 
 The suite includes known-answer physics tests (e.g. residue detection is
 checked against a hand-constructed phase vortex with an exact, known
-topological charge — not just "runs without crashing") and a tile-merging
-regression test that asserts tiled-and-merged inference is *numerically
-identical* to a whole-image pass, directly targeting the class of bug where
-tile boundaries silently corrupt the output. See
-[`CONTRIBUTING.md`](CONTRIBUTING.md) for the full breakdown and development
-setup.
+topological charge) and a tile-merging regression test asserting that
+tiled-and-merged inference is *numerically identical* to a whole-image pass.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the breakdown and setup.
 
 ## Project layout
 
@@ -387,64 +456,63 @@ pyunwrap/
 ├── analytics/         # Residue stats, explainability, HTML reports
 ├── visualization/     # Interactive maps and 3D phase plots
 └── utils/             # Shared helpers (deployment, caching, I/O)
-notebooks/             # Pre-executed example notebooks
+notebooks/             # Example notebooks
 tests/                 # pytest suite (unit, model, integration, physics)
 docs/                  # Architecture reference
-assets/                # Logo and brand assets
+assets/                # Logo, brand assets and README figures
 ```
 
 ## Project status
 
-Early-stage and actively developed. **The project's goal is deliberately
-not "beat SNAPHU everywhere"** — this project's own benchmarks don't
-support that claim, and `pyunwrap.analytics.benchmark.generate_regime_report`
-exists specifically to keep reporting honest about *where* each method
-wins rather than collapsing results into one aggregate number. The actual
-goal is the hybrid, regime-aware unwrapper described above: classical
-where classical is strong, learned where this project's own evidence
-shows it winning (low-coherence decorrelation).
+Early-stage and actively developed. The goal is **a model that demonstrably
+beats a do-nothing baseline and is honest about where it beats classical
+unwrapping**, not a blanket claim to beat SNAPHU. The pipeline (synthetic
+data, real-data injection, curriculum training, tiled inference, the hybrid
+router, analytics and reporting) is implemented and tested end to end.
 
-The pipeline — synthetic data generation, real-data injection, curriculum
-training (sequential or replay-based), tiled inference, the hybrid router,
-analytics, and reporting — is implemented and tested end to end, and
-includes a real SNAPHU integration (`pyunwrap.utils.snaphu_integration`)
-for pseudo-ground-truth fine-tuning and a real Monte Carlo Dropout
-uncertainty signal (`AmbiguityNet`'s `nn.Dropout2d` layers). A few things
-worth knowing before you rely on this in production:
+**Where the learned model stands (latest internal run, synthetic validation
+data, not a released checkpoint).** With the staged curriculum above, a
+60-epoch run on a single laptop GPU reached, on held-out synthetic scenes:
+
+| | Easy | Moderate | Hard |
+|---|---|---|---|
+| Skill vs do-nothing | ≈ +55 % | ≈ +50 % | ≈ 0 % |
+| Best achievable (oracle ceiling) | ≈ 100 % | ≈ 98 % | ≈ 66 % |
+
+and about 77 % of pixels with exactly the right cycle count, against 56 % for
+do-nothing. In words: the model has learned something real on gentle scenes
+and about half of what is possible there; it has **not** yet learned hard
+scenes, which is the regime the hybrid design most needs. Progress stopped
+improving after roughly epoch 15 in that run; the next experiments are
+documented in the advanced notebook.
+
+Worth knowing before relying on this:
 
 - **No pretrained weights ship yet.** `from_pretrained()` downloads from a
-  Zenodo record you supply, and the example notebooks train small demo
-  models from scratch rather than loading a benchmarked checkpoint. A real
-  (if compute-modest) training run and a fair, offset-corrected benchmark
-  against SNAPHU are documented in [`docs/experiments.md`](docs/experiments.md)
-  — the honest result is that a lightly-trained model beats SNAPHU in
-  exactly the low-coherence regime the hybrid framing targets, and loses
-  on most other scenes, which is the evidence the hybrid design is based
-  on rather than a shortcoming to hide.
-- **No validation against real satellite (e.g. Sentinel-1) data yet.**
-  Every result to date is against `pyunwrap`'s own synthetic generator (or,
-  for `pyunwrap.data.real_injection`, a clearly-labeled real-*like* test
-  fixture — see that module's docstring), not genuine SAR imagery.
-- **The real-data injection pipeline has not been run against genuinely
-  real data.** It is built and tested against a synthetic stand-in
-  fixture; validating it against real Sentinel-1 stacks is real,
-  unstarted future work, not something already done.
+  Zenodo record you supply; the example notebooks train demo models from
+  scratch.
+- **No validation against real satellite (e.g. Sentinel-1) data yet.** Every
+  result is against `pyunwrap`'s own synthetic generator, or a
+  clearly-labelled real-*like* fixture for `pyunwrap.data.real_injection`.
+- **The real-data injection pipeline has not been run on genuinely real
+  data.** Validating it on real Sentinel-1 stacks is unstarted future work.
+- **Earlier low-coherence benchmark claims are withdrawn** (see above) until
+  re-run with a do-nothing baseline.
 
 APIs may change between minor versions until `1.0`. See
-[`CHANGELOG.md`](CHANGELOG.md) for what's landed so far.
-
+[`CHANGELOG.md`](CHANGELOG.md).
 
 ## Relationship to the wider EO stack
 
-`pyunwrap` works standalone, but is designed to eventually sit downstream of
+`pyunwrap` works standalone, but is designed to sit downstream of
 [`pygeofetch`](#) (interferogram acquisition/formation) and alongside
-[`ps-gnn`](#) (persistent scatterer identification) in a broader open-source
-InSAR processing stack.
+[`ps-gnn`](#) (persistent scatterer identification) in an open-source InSAR
+processing stack.
 
 ## Citation
 
-If `pyunwrap` is useful in your research, please cite the archived release
-via its Zenodo DOI:
+If `pyunwrap` is useful in your research, please cite the archived release via
+its Zenodo DOI:
 
 ```bibtex
 @software{pyunwrap2026,
@@ -474,7 +542,7 @@ via its Zenodo DOI:
 
 ## Contributing
 
-Contributions are welcome — bug reports, documentation, new deformation
+Contributions are welcome: bug reports, documentation, new deformation
 models, or core improvements. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for
 development setup, test/lint conventions, and the design principles worth
 knowing before touching the physics-critical modules.
