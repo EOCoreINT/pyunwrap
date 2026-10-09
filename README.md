@@ -39,7 +39,7 @@ ground-deformation monitoring. A deep network (`AmbiguityNet`) predicts the
 rebuilt from it. Because of that design, the output always re-wraps to exactly
 the observed interferogram.
 
-![Synthetic interferograms from three deformation models: rainbow fringes, SAR intensity, coherence-weighted phase and the true ground motion](assets/fig_interferogram_gallery.png)
+![Synthetic interferograms from three deformation models: rainbow fringes, SAR intensity, coherence-weighted phase and the true ground motion](notebooks/08_advanced_pipeline/standard/figures/01_interferogram_gallery_clean.png)
 
 *Synthetic C-band interferograms from the package's generator (Gaussian bowl,
 Okada fault, Mogi volcano, and a no-deformation control). One colour cycle is
@@ -90,7 +90,7 @@ straight-through estimator, and reconstructs phase directly:
 | Regress `φ` directly | Nothing constrains `wrap(prediction) == ψ`; the network can output any real value |
 | **Predict `k` (this package)** | `wrap(ψ + 2π·round(k̂)) == ψ` holds by construction; the network only has to get the *integer cycle count* right |
 
-![Observed interferogram, the re-wrapped prediction and their difference, at the 1e-16 rad floating-point level](assets/fig_physics_identity.png)
+![Observed interferogram, the re-wrapped prediction and their difference, at the 1e-16 rad floating-point level](notebooks/08_advanced_pipeline/standard/figures/20_physics_identity_rainbow.png)
 
 *The physics identity in action: re-wrapping the predicted unwrapped phase
 reproduces the observed interferogram to 8.9e-16 rad. This figure shows that
@@ -116,7 +116,7 @@ atmospheric turbulence, orbital ramps, and coherence-dependent decorrelation
 noise. A pseudo-real strategy rewraps real L-band (ALOS-2) unwrapped phase
 into simulated C-band data to help bridge the sim-to-real gap.
 
-![Anatomy of a composite scene: three deformation sources, nuisance phase, coherence with patches and lakes, and the final interferogram](assets/fig_scene_anatomy.png)
+![Anatomy of a composite scene: three deformation sources, nuisance phase, coherence with patches and lakes, and the final interferogram](notebooks/08_advanced_pipeline/standard/figures/07_scene_anatomy.png)
 
 *Anatomy of one composite training scene: three sources are summed, then
 topography, atmosphere and an orbital ramp are added, coherence is degraded by
@@ -135,7 +135,7 @@ is guaranteed to wrap in every band (an early version used a fixed 2 cm bowl,
 which barely wrapped at C-band and almost never in L-band, so the "easy" tier
 taught nothing but `k = 0`).
 
-![Easy, moderate and hard composite scenes in C and L band: rainbow interferogram, coherence view, true unwrapped phase and true integer ambiguity](assets/fig_curriculum_stages.png)
+![Easy, moderate and hard composite scenes in C and L band: rainbow interferogram, coherence view, true unwrapped phase and true integer ambiguity](notebooks/08_advanced_pipeline/standard/figures/06_composite_gallery.png)
 
 *The three stages in C and L band. Easy: one source, coherence 0.95, no
 atmosphere. Moderate: two sources, coherence 0.70. Hard: three sources,
@@ -392,7 +392,7 @@ hands-on. The first three are checked in **pre-executed with real outputs**:
   a debugging record: a real LR-schedule bug found on a completed 60-epoch
   run, the fix, and a before/after benchmark. It also reports a second
   finding that does not cleanly replicate at a different scale.
-- [`07_advanced_gpu_pipeline.ipynb`](notebooks/07_advanced_gpu_pipeline.ipynb):
+- [`08_advanced_gpu_pipeline.ipynb`](notebooks/08_advanced_gpu_pipeline.ipynb):
   the GPU pipeline with the staged curriculum, fringe-sized scenes, an
   offset-invariant loss (with a numerical check), the skill metric with
   do-nothing and ceiling baselines, an easy-only diagnostic switch, tiled
@@ -444,23 +444,6 @@ topological charge) and a tile-merging regression test asserting that
 tiled-and-merged inference is *numerically identical* to a whole-image pass.
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the breakdown and setup.
 
-## Project layout
-
-```
-pyunwrap/
-├── synthetic/       # Physically-realistic InSAR data simulation
-├── data/             # Preprocessing, tiling, PyTorch DataLoaders
-├── models/           # Ambiguity-Net architecture + physics-informed losses
-├── training/         # Curriculum-learning trainer, SNAPHU fine-tuning
-├── inference/         # Tiled inference, smart merging, deployment
-├── analytics/         # Residue stats, explainability, HTML reports
-├── visualization/     # Interactive maps and 3D phase plots
-└── utils/             # Shared helpers (deployment, caching, I/O)
-notebooks/             # Example notebooks
-tests/                 # pytest suite (unit, model, integration, physics)
-docs/                  # Architecture reference
-assets/                # Logo, brand assets and README figures
-```
 
 ## Project status
 
