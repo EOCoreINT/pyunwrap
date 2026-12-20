@@ -74,35 +74,13 @@ rely on it.
 ## Research approach
 
 ```mermaid
-flowchart TD
-    sim["<b>Calibrated simulator</b><br/>16 000 tiles with deformation, atmosphere,<br/>orbit ramps and decorrelation noise"]
-    ifg["<b>Interferogram</b><br/>wrapped phase ψ, measured coherence, amplitude"]
-    tiles["<b>Overlapping 256 × 256 tiles</b><br/>the size the network was trained on"]
-    net["<b>AmbiguityNet</b><br/>whole cycle count k for every pixel,<br/>answered 16 ways: rotated, mirrored, sign flipped"]
-    stitch["<b>Tiles stitched through their overlaps</b><br/>φ = ψ + 2πk always matches the data"]
-    route{"Measured coherence<br/>below 0.15?"}
-    nk["Network's cycles"]
-    sk["SNAPHU's cycles"]
-    out["<b>Unwrapped phase</b>"]
-    lvl["<b>trusted · check · not trusted</b>"]
-    subgraph trust["Trust level for every pixel"]
-        direction LR
-        e["<b>Error estimate</b><br/>the network's own doubt"]
-        v["<b>16 views</b><br/>do they agree?"]
-        c["<b>Triplet closure</b><br/>do three dates add up?"]
-    end
-
-    sim -- trains --> net
-    ifg --> tiles --> net --> stitch --> route
-    route -- yes --> nk --> out
-    route -- no --> sk --> out
-    out --> trust
-    trust --> lvl
-
-    classDef model fill:#e3effc,stroke:#257de0,stroke-width:2px,color:#10233a
-    classDef box fill:#f4f6f8,stroke:#6b7480,color:#10233a
-    class net,stitch,out model
-    class sim,ifg,tiles,nk,sk,e,v,c,lvl box
+flowchart LR
+    sim["Calibrated simulator"] -. trains .-> net
+    ifg["Interferogram<br/>ψ · coherence · amplitude"] --> net["AmbiguityNet<br/>cycles k on 256 × 256 tiles<br/>16 views, median"]
+    net --> route{"coherence<br/>below 0.15?"}
+    route -- yes --> nk["network"]
+    route -- no --> sk["SNAPHU"]
+    nk & sk --> out["φ = ψ + 2πk<br/>+ trust level per pixel"]
 ```
 
 **Predict cycles, not phase.** `AmbiguityNet` (a U-Net with a ResNet-34 encoder) predicts the integer cycle count
