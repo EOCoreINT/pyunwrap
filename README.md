@@ -22,7 +22,7 @@
 [Limitations](#limitations) ·
 [Install](#installation) ·
 [Quickstart](#quickstart) ·
-[Notebooks](#notebooks) ·
+[Hugging Face](#pretrained-model-on-hugging-face) ·
 [Citation](#citation)
 
 </div>
@@ -177,7 +177,7 @@ Taken together: **a large gain where coherence is low, and the same answer as SN
 ```bash
 git clone https://github.com/EOCoreINT/pyunwrap.git
 cd pyunwrap
-pip install -e ".[notebooks]"
+pip install -e ".[hf]"        # adds huggingface_hub and safetensors for the pretrained model
 ```
 
 The package is also on PyPI as `pyunwrap-insar` (the importable module is `pyunwrap`); the released model's code
@@ -187,6 +187,7 @@ inference runs on a CPU, but test-time augmentation makes it slow there.
 | Extra | Adds | Use case |
 |---|---|---|
 | `dev` | `pytest`, `black`, `ruff`, `mypy` | Development, testing, linting |
+| `hf` | `huggingface_hub`, `safetensors` | Loading the pretrained model from Hugging Face |
 | `notebooks` | `jupyter`, `ipykernel` | Running the notebooks |
 | `snaphu` | `snaphu` (isce-framework bindings) | SNAPHU comparison and the hybrid |
 | `maps` | `folium`, `leafmap` | Interactive maps |
@@ -200,7 +201,7 @@ import numpy as np
 from pyunwrap import realistic as ri
 from pyunwrap.training import realistic_advanced as ra
 
-model, cfg = ra.from_pretrained("path/or/hf-repo")      # the released model (see Model availability)
+model, cfg = ra.from_pretrained("Yamforo/pyunwrap-ambiguitynet")   # pretrained, from Hugging Face (see below)
 
 # psi: wrapped phase (H, W) in radians, NaN = no data; amplitude: linear amplitude (H, W)
 valid = np.isfinite(psi)
@@ -217,25 +218,92 @@ unwrapped = psi + 2 * np.pi * k[0]
 `ra.trust_level` turns the error head and votes into trust levels, and `ra.trust_maps` adds closure for a stack of
 pairs.
 
-### Model availability
+## Pretrained model on Hugging Face
 
-The released network (epoch 52 of the `advanced_v1` run) is hosted on Hugging Face as a private repository while
-the work is under review, with its weights (`safetensors`), configuration, calibration and a self-contained
-inference file that needs no `pyunwrap` installation. It will be made public after review; until then, contact
-the authors for access. `ra.export_hf_release(run_dir, out_dir)` writes the same release folder from any training
-run.
+The released network (epoch 52 of the `advanced_v1` run) is on Hugging Face as
+[`Yamforo/pyunwrap-ambiguitynet`](https://huggingface.co/Yamforo/pyunwrap-ambiguitynet).
 
-## Notebooks
-
-| Notebook | What it does |
+| File | What it is |
 |---|---|
-| [`01_train_v1_advanced.ipynb`](https://github.com/EOCoreINT/pyunwrap/blob/main/notebooks/01_train_v1_advanced.ipynb) | Trains the released model: calibrated simulator, exact-label augmentation, EMA weights; reports SNAPHU, the network, TTA and the hybrid on simulated tiles and the held-out Mexico City windows, with trust calibration |
-| [`02_train_v2_advanced.ipynb`](https://github.com/EOCoreINT/pyunwrap/blob/main/notebooks/02_train_v2_advanced.ipynb) | Fine-tunes with real data without labels (closure, SNAPHU anchor and self-consistency losses); checkpoint chosen on a separate selection window |
-| [`03_out_of_domain_testbench.ipynb`](https://github.com/EOCoreINT/pyunwrap/blob/main/notebooks/03_out_of_domain_testbench.ipynb) | Builds windows at Sentinel-1 sites never used in training (including Upper Silesia) and scores every model there |
-| [`04_closure_correction.ipynb`](https://github.com/EOCoreINT/pyunwrap/blob/main/notebooks/04_closure_correction.ipynb) | Fixes whole-cycle errors that triplet closure can prove, and tests the fix against exact truth |
-| [`05_case_study_silesia.ipynb`](https://github.com/EOCoreINT/pyunwrap/blob/main/notebooks/05_case_study_silesia.ipynb) | The Upper Silesia case study: closure by coherence, trust against closure, the deepest trough's time series and the figures above |
+| `model.safetensors` | The network's weights (AmbiguityNet: U-Net with a ResNet-34 encoder) |
+| `config.json` | Architecture, input recipe (coherence window, looks), tile size and the hybrid's coherence threshold |
+| `pyunwrap_hf.py` | Self-contained inference: loading, input preparation, tiling, 16-view TTA and the hybrid, with no `pyunwrap` installation |
+| `calibration.json`, `hybrid_choice.json`, `summary.json` | Trust calibration, the hybrid threshold and how it was chosen, validation summary |
+| `sim_config.json`, `augment_config.json` | The simulator and augmentation settings used in training |
 
-Run outputs go to `runs/` (not in git). Set `PYUNWRAP_SMOKE=1` for a short end-to-end check.
+### Access and setup
+
+The repository is **private while the work is under review** and will be made public after it; until then, ask
+the authors for access. With access granted:
+
+```bash
+pip install torch huggingface_hub safetensors   # or, from a clone of this repository: pip install -e ".[hf]"
+hf auth login                                   # paste a Hugging Face token with read access
+```
+
+On a server or in CI, set `HF_TOKEN` instead of logging in, or pass `token=` to the loaders below. Files are
+downloaded once and cached (`~/.cache/huggingface`). Pass `revision=` (a commit hash or tag) to pin the exact
+model version in a paper or pipeline. A GPU is recommended; on a CPU, use `tta=False` for a quick look.
+
+### Use it without installing pyunwrap
+
+`pyunwrap_hf.py` is fetched from the model repository, so a notebook or script needs only `torch`,
+`huggingface_hub` and `safetensors`:
+
+```python
+import importlib.util
+import numpy as np
+from huggingface_hub import hf_hub_download
+
+REPO = "Yamforo/pyunwrap-ambiguitynet"
+path = hf_hub_download(REPO, "pyunwrap_hf.py")
+spec = importlib.util.spec_from_file_location("pyunwrap_hf", path)
+pyunwrap_hf = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pyunwrap_hf)
+
+model = pyunwrap_hf.load(REPO)            # eval mode, on the GPU if there is one; model.config holds config.json
+
+# psi: wrapped phase (H, W) in radians, NaN = no data; any size (larger scenes are tiled for you)
+out = pyunwrap_hf.unwrap(model, psi, amplitude=amplitude)   # or amplitude_db=..., or neither
+unwrapped = psi + 2 * np.pi * out["k_net"]
+```
+
+`unwrap` returns a dictionary of `(H, W)` arrays:
+
+| Key | Meaning |
+|---|---|
+| `k_net` | Whole cycles from the network alone (256 × 256 tiles stitched to each other through their overlaps) |
+| `p_err` | The network's probability that a pixel's cycle is wrong |
+| `votes` | The share of the 16 views that agree on the cycle |
+| `coherence` | The coherence measured from the phase (the network's input) |
+| `use_net` | Where the hybrid uses the network: coherence below the released threshold (0.15) |
+
+Give it a classical unwrapping as well, as whole cycles (for example SNAPHU's `(phi - psi) / 2π`, NaN where
+there is none), to get the hybrid:
+
+```python
+out = pyunwrap_hf.unwrap(model, psi, amplitude=amplitude, k_classical=k_snaphu)
+unwrapped = psi + 2 * np.pi * out["k_hyb"]    # network below coherence 0.15, SNAPHU elsewhere
+```
+
+With `k_classical`, the result also has `k_tiles` (each tile lined up with the classical result on its coherent
+pixels) and `k_hyb` (the hybrid), and `k_net` is shifted by one constant to line up with it.
+
+### Use it with pyunwrap
+
+With the package installed, `ra.from_pretrained` loads the same model into `pyunwrap`'s own pipeline
+([Quickstart](#quickstart)): `ra.predict_k`, `ri.hybrid_k`, `ra.trust_level` and `ra.trust_maps`.
+
+```python
+from pyunwrap.training import realistic_advanced as ra
+
+model, cfg = ra.from_pretrained("Yamforo/pyunwrap-ambiguitynet")             # from Hugging Face
+model, cfg = ra.from_pretrained("Yamforo/pyunwrap-ambiguitynet", revision="<commit>", token="hf_...")
+model, cfg = ra.from_pretrained("path/to/release_folder")                    # a local copy of the files
+```
+
+`ra.export_hf_release(run_dir, out_dir)` writes the same release folder from any training run, ready for
+`hf upload`.
 
 ## The wider toolkit
 
