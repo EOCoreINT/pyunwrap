@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "pyunwrap-insar"
 version = "0.1.1"
 description = "AI-driven InSAR phase unwrapping via a Physics-Informed U-Net (Ambiguity-Net) that predicts the discrete integer ambiguity map, enforcing the rewrapping constraint by construction."
-readme = "README.md"
+readme = "README_PYPI.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [
