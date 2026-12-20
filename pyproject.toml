@@ -70,6 +70,10 @@ deploy = [
     "onnxconverter-common>=1.14",
     "onnxscript>=0.1",  # required by torch>=2.9's default (dynamo) ONNX exporter
 ]
+hf = [
+    "huggingface_hub>=0.20",  # ra.from_pretrained: the released model from Hugging Face
+    "safetensors>=0.4",
+]
 notebooks = [
     "jupyter>=1.0",
     "ipykernel>=6.29",
@@ -93,6 +97,9 @@ docs = [
 ]
 
 all = [
+    # hf
+    "huggingface_hub>=0.20",
+    "safetensors>=0.4",
     # maps
     "folium>=0.15",
     "leafmap>=0.30",
