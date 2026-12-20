@@ -1,15 +1,15 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-horizontal-dark.svg">
-  <img src="assets/logo-horizontal.svg" alt="pyunwrap" width="420">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/EOCoreINT/pyunwrap/main/assets/logo-horizontal-dark.svg">
+  <img src="https://raw.githubusercontent.com/EOCoreINT/pyunwrap/main/assets/logo-horizontal.svg" alt="pyunwrap" width="420">
 </picture>
 
 **Deep learning InSAR phase unwrapping that knows when to trust itself.**
 
 [![PyPI](https://img.shields.io/pypi/v/pyunwrap-insar.svg)](https://pypi.org/project/pyunwrap-insar/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/EOCoreINT/pyunwrap/blob/main/LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://github.com/EOCoreINT/pyunwrap/blob/main/pyproject.toml)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 [![Docs](https://readthedocs.org/projects/pyunwrap/badge/?version=latest)](https://pyunwrap.readthedocs.io/en/latest/?badge=latest)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22209219.svg)](https://doi.org/10.5281/zenodo.22209219)
@@ -54,7 +54,7 @@ That is reliable while the phase is clean, but where coherence drops (vegetation
 spans) the phase becomes noise, a single wrong step is carried across the scene, and whole areas end up on the
 wrong cycle, often without any warning.
 
-![Following neighbours across a subsidence bowl: no errors at coherence 0.6, 44 % of points on the wrong cycle at coherence 0.15](docs/figures/30_problem_low_coherence.png)
+![Following neighbours across a subsidence bowl: no errors at coherence 0.6, 44 % of points on the wrong cycle at coherence 0.15](https://raw.githubusercontent.com/EOCoreINT/pyunwrap/main/docs/figures/30_problem_low_coherence.png)
 
 *The same 3 cycle subsidence bowl measured at two coherence levels. At 0.6, following neighbours recovers it.
 At 0.15, the noise sends 44 % of points onto the wrong cycle, and the error persists to the end of the profile.*
@@ -130,7 +130,7 @@ On simulated test tiles (400, with exact labels), pyunwrap gets the cycle right 
 Mexico City subsides by up to about 40 cm a year from groundwater extraction. The network was trained with
 windows from this area, and two windows were held out completely for testing.
 
-![On the held-out Mexico City windows, trusted pixels differ from HyP3 on 0.18 %, check pixels on 6.4 %, not trusted pixels on 39.5 %](docs/figures/35_trust_levels_mexico_city.png)
+![On the held-out Mexico City windows, trusted pixels differ from HyP3 on 0.18 %, check pixels on 6.4 %, not trusted pixels on 39.5 %](https://raw.githubusercontent.com/EOCoreINT/pyunwrap/main/docs/figures/35_trust_levels_mexico_city.png)
 
 *Trust levels against HyP3 on the held-out windows. 96.7 % of pixels are trusted, and only 0.18 % of those differ
 from HyP3; pixels marked not trusted differ on 39.5 %. The levels sort pixels by how likely they are to be wrong.*
@@ -141,18 +141,18 @@ Coal mining in Upper Silesia (Poland) produces fast, local subsidence troughs in
 coherence is very low. None of this area was used in training. Eight windows along Sentinel-1 track A175 were
 unwrapped for April to December 2017.
 
-![Upper Silesia: mean coherence of 82 pairs, mostly below 0.3, and pyunwrap's cumulative line-of-sight change with mining troughs](docs/figures/32_silesia_study_area.png)
+![Upper Silesia: mean coherence of 82 pairs, mostly below 0.3, and pyunwrap's cumulative line-of-sight change with mining troughs](https://raw.githubusercontent.com/EOCoreINT/pyunwrap/main/docs/figures/32_silesia_study_area.png)
 
 *Mean coherence (left) is below 0.2 on most of the area. The cumulative change from pyunwrap (right) shows the
 mining troughs; the deepest (circle) reaches about 360 mm in line of sight, against about 425 mm with SNAPHU.*
 
-![Closure failures by coherence in Upper Silesia: below 0.2, SNAPHU fails on 22.6 % of blocks and pyunwrap on 9.6 %](docs/figures/33_silesia_closure_by_coherence.png)
+![Closure failures by coherence in Upper Silesia: below 0.2, SNAPHU fails on 22.6 % of blocks and pyunwrap on 9.6 %](https://raw.githubusercontent.com/EOCoreINT/pyunwrap/main/docs/figures/33_silesia_closure_by_coherence.png)
 
 *Blocks failing triplet closure. Below coherence 0.2, which covers 93 % of the blocks, SNAPHU fails on 22.6 % and
 pyunwrap on 9.6 %; above it the two are level. Not unwrapping at all scores lowest in that band, because closure
 cannot see an error that repeats in every pair, which is why a low closure score alone is not proof.*
 
-![One Silesia pair: wrapped phase, coherence, trust map, SNAPHU and pyunwrap results, closure failures and a profile](docs/figures/34_silesia_pair_closeup.png)
+![One Silesia pair: wrapped phase, coherence, trust map, SNAPHU and pyunwrap results, closure failures and a profile](https://raw.githubusercontent.com/EOCoreINT/pyunwrap/main/docs/figures/34_silesia_pair_closeup.png)
 
 *One pair (2017-05-10 to 2017-05-22). SNAPHU's result fails closure over large areas (f, orange); pyunwrap's
 much less (blue). Trust levels were made without closure and still match it: pixels marked not trusted fail
@@ -229,11 +229,11 @@ run.
 
 | Notebook | What it does |
 |---|---|
-| [`01_train_v1_advanced.ipynb`](notebooks/01_train_v1_advanced.ipynb) | Trains the released model: calibrated simulator, exact-label augmentation, EMA weights; reports SNAPHU, the network, TTA and the hybrid on simulated tiles and the held-out Mexico City windows, with trust calibration |
-| [`02_train_v2_advanced.ipynb`](notebooks/02_train_v2_advanced.ipynb) | Fine-tunes with real data without labels (closure, SNAPHU anchor and self-consistency losses); checkpoint chosen on a separate selection window |
-| [`03_out_of_domain_testbench.ipynb`](notebooks/03_out_of_domain_testbench.ipynb) | Builds windows at Sentinel-1 sites never used in training (including Upper Silesia) and scores every model there |
-| [`04_closure_correction.ipynb`](notebooks/04_closure_correction.ipynb) | Fixes whole-cycle errors that triplet closure can prove, and tests the fix against exact truth |
-| [`05_case_study_silesia.ipynb`](notebooks/05_case_study_silesia.ipynb) | The Upper Silesia case study: closure by coherence, trust against closure, the deepest trough's time series and the figures above |
+| [`01_train_v1_advanced.ipynb`](https://github.com/EOCoreINT/pyunwrap/blob/main/notebooks/01_train_v1_advanced.ipynb) | Trains the released model: calibrated simulator, exact-label augmentation, EMA weights; reports SNAPHU, the network, TTA and the hybrid on simulated tiles and the held-out Mexico City windows, with trust calibration |
+| [`02_train_v2_advanced.ipynb`](https://github.com/EOCoreINT/pyunwrap/blob/main/notebooks/02_train_v2_advanced.ipynb) | Fine-tunes with real data without labels (closure, SNAPHU anchor and self-consistency losses); checkpoint chosen on a separate selection window |
+| [`03_out_of_domain_testbench.ipynb`](https://github.com/EOCoreINT/pyunwrap/blob/main/notebooks/03_out_of_domain_testbench.ipynb) | Builds windows at Sentinel-1 sites never used in training (including Upper Silesia) and scores every model there |
+| [`04_closure_correction.ipynb`](https://github.com/EOCoreINT/pyunwrap/blob/main/notebooks/04_closure_correction.ipynb) | Fixes whole-cycle errors that triplet closure can prove, and tests the fix against exact truth |
+| [`05_case_study_silesia.ipynb`](https://github.com/EOCoreINT/pyunwrap/blob/main/notebooks/05_case_study_silesia.ipynb) | The Upper Silesia case study: closure by coherence, trust against closure, the deepest trough's time series and the figures above |
 
 Run outputs go to `runs/` (not in git). Set `PYUNWRAP_SMOKE=1` for a short end-to-end check.
 
@@ -241,17 +241,17 @@ Run outputs go to `runs/` (not in git). Set `PYUNWRAP_SMOKE=1` for a short end-t
 
 The package also contains the first generation of tools the research grew from, still usable on their own:
 
-- **Synthetic interferograms** ([`pyunwrap.synthetic`](pyunwrap/synthetic/generator.py)): Gaussian bowls, Okada
+- **Synthetic interferograms** ([`pyunwrap.synthetic`](https://github.com/EOCoreINT/pyunwrap/blob/main/pyunwrap/synthetic/generator.py)): Gaussian bowls, Okada
   faults, Mogi sources, topography, turbulent atmosphere, orbit ramps and decorrelation, with exact ground truth.
-- **Real-data injection** ([`pyunwrap.data.real_injection`](pyunwrap/data/real_injection.py)): known deformation
+- **Real-data injection** ([`pyunwrap.data.real_injection`](https://github.com/EOCoreINT/pyunwrap/blob/main/pyunwrap/data/real_injection.py)): known deformation
   injected into a real wrapped stack, keeping real speckle and decorrelation.
-- **Tiled inference and the classical hybrid** ([`pyunwrap.inference`](pyunwrap/inference/)): `PhaseUnwrapper`
+- **Tiled inference and the classical hybrid** ([`pyunwrap.inference`](https://github.com/EOCoreINT/pyunwrap/tree/main/pyunwrap/inference/)): `PhaseUnwrapper`
   and `HybridUnwrapper` for GeoTIFF input, merging integer cycle maps, never the phase itself.
-- **Analytics and reports** ([`pyunwrap.analytics`](pyunwrap/analytics/), [`pyunwrap.visualization`](pyunwrap/visualization/)):
+- **Analytics and reports** ([`pyunwrap.analytics`](https://github.com/EOCoreINT/pyunwrap/tree/main/pyunwrap/analytics/), [`pyunwrap.visualization`](https://github.com/EOCoreINT/pyunwrap/tree/main/pyunwrap/visualization/)):
   residues, Nyquist violations, uncertainty calibration, interactive maps and an HTML report.
 
 > [!NOTE]
-> Benchmarks in [`docs/experiments.md`](docs/experiments.md) come from that first generation and had no
+> Benchmarks in [`docs/experiments.md`](https://github.com/EOCoreINT/pyunwrap/blob/main/docs/experiments.md) come from that first generation and had no
 > *no unwrapping* baseline. Their low-coherence conclusions are superseded by the results above.
 
 ## Documentation and tests
@@ -294,9 +294,9 @@ A paper describing the real-data results is in preparation for IGARSS 2027.
 
 ## Contributing
 
-Bug reports, documentation and improvements are welcome. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the
+Bug reports, documentation and improvements are welcome. See [`CONTRIBUTING.md`](https://github.com/EOCoreINT/pyunwrap/blob/main/CONTRIBUTING.md) for the
 development setup and the design principles of the physics-critical modules.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/EOCoreINT/pyunwrap/blob/main/LICENSE)
