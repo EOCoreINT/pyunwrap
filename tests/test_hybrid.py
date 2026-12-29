@@ -25,6 +25,7 @@ from pyunwrap.inference.hybrid import (
     HybridUnwrapper,
     HybridUnwrapperConfig,
     SkimageClassicalAdapter,
+    align_ambiguity_offset,
     build_default_classical_adapter,
 )
 from pyunwrap.inference.unwrapper import PhaseUnwrapper
@@ -107,6 +108,26 @@ class TestHybridUnwrapperConfig:
     def test_rejects_nonpositive_gradient_threshold(self):
         with pytest.raises(ValueError):
             HybridUnwrapperConfig(high_gradient_threshold=0.0)
+
+
+class TestAlignAmbiguityOffset:
+    def test_removes_a_whole_cycle_offset_using_trusted_pixels_only(self):
+        k_reference = np.random.default_rng(0).integers(-4, 5, size=(32, 32)).astype(float)
+        k_learned = k_reference - 3.0
+        mask = np.zeros((32, 32), dtype=bool)
+        mask[:, :12] = True
+        k_reference[:, 12:] += 7.0  # the reference is wrong outside the mask
+        aligned, offset = align_ambiguity_offset(k_learned, k_reference, mask)
+        assert offset == 3
+        np.testing.assert_array_equal(aligned, k_learned + 3.0)
+
+    def test_unchanged_with_too_few_valid_pixels(self):
+        k_learned = np.zeros((8, 8))
+        mask = np.zeros((8, 8), dtype=bool)
+        mask[0, :5] = True
+        aligned, offset = align_ambiguity_offset(k_learned, k_learned + 2.0, mask)
+        assert offset == 0
+        np.testing.assert_array_equal(aligned, k_learned)
 
 
 class TestClassifyRegimes:

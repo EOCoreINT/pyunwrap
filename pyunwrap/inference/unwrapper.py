@@ -222,6 +222,7 @@ class PhaseUnwrapper:
         device: str | None = None,
         mc_dropout_passes: int = 5,
         inference_batch_size: int = 1,
+        align_tile_offsets: bool = True,
     ) -> None:
         """
         Args:
@@ -249,12 +250,19 @@ class PhaseUnwrapper:
 
         Raises:
             ValueError: If both or neither of `model`/`onnx_path` are given.
+
+        `align_tile_offsets` (default True): before a tile is blended in, shift
+        it by a whole number of cycles so it agrees with the already-merged
+        neighbours (median over the overlap). The ambiguity k is only defined
+        up to a constant per tile, so without this, seams appear as cycle
+        offsets. Set False to reproduce the earlier unaligned behaviour.
         """
         if (model is None) == (onnx_path is None):
             raise ValueError("Provide exactly one of `model` or `onnx_path`.")
 
         self.mc_dropout_passes = mc_dropout_passes
         self.inference_batch_size = inference_batch_size
+        self.align_tile_offsets = align_tile_offsets
         self.model: AmbiguityNet | None
         self.engine: InferenceEngine | None
 
@@ -560,7 +568,19 @@ class PhaseUnwrapper:
             row_sl = slice(spec.row, spec.row + spec.height)
             col_sl = slice(spec.col, spec.col + spec.width)
 
-            k_accum[row_sl, col_sl] += result.k_hat * tile_weight
+            k_hat_tile = result.k_hat
+            if getattr(self, "align_tile_offsets", False):
+                prev_w = weight_accum[row_sl, col_sl]
+                mask = prev_w > 0.3
+                if mask.sum() < 16:
+                    mask = prev_w > 0
+                if mask.any():
+                    current = k_accum[row_sl, col_sl][mask] / prev_w[mask]
+                    offset = np.round(np.median(k_hat_tile[mask] - current))
+                    if offset != 0:
+                        k_hat_tile = k_hat_tile - offset
+
+            k_accum[row_sl, col_sl] += k_hat_tile * tile_weight
             residue_accum[row_sl, col_sl] += result.residue_prob * tile_weight
             uncertainty_accum[row_sl, col_sl] += result.k_std * tile_weight
             weight_accum[row_sl, col_sl] += tile_weight

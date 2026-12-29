@@ -82,12 +82,21 @@ SITES = {
         "2026-09-30",
         "arid plain with fast groundwater subsidence; high coherence, little vegetation",
     ),
+    # Valais and Groningen use 2025, inside the EGMS 2020-2025 release, so EGMS can check their accuracy
     "valais": Site(
         "valais",
         (7.20, 46.05, 7.75, 46.35),
-        "2026-06-15",
-        "2026-10-15",
+        "2025-06-15",
+        "2025-10-15",
         "high mountains: layover/shadow, strong terrain-correlated atmosphere, glaciers and slopes",
+    ),
+    "groningen": Site(
+        "groningen",
+        (6.45, 53.13, 6.90, 53.40),
+        "2025-04-01",
+        "2025-09-30",
+        "flat farmland over the Groningen gas field: crop-cycle decorrelation, slow subsidence; EGMS and"
+        " levelling for reference",
     ),
 }
 
