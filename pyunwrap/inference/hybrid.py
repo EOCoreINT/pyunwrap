@@ -186,6 +186,33 @@ def build_default_classical_adapter() -> ClassicalUnwrapperAdapter:
 # --------------------------------------------------------------------------- #
 
 
+def align_ambiguity_offset(
+    k_learned: np.ndarray,
+    k_reference: np.ndarray,
+    mask: np.ndarray | None = None,
+    min_pixels: int = 16,
+) -> tuple[np.ndarray, int]:
+    """Shift `k_learned` by one whole number of cycles so it agrees with `k_reference`.
+
+    The network's cycle count is only defined up to a constant, and SNAPHU's
+    own zero is arbitrary, so the two maps normally differ by a constant.
+    Averaging them without removing it would create spurious cycle errors.
+    The offset is the rounded median of (k_reference - k_learned) over `mask`
+    (the pixels where the reference is trusted); with fewer than `min_pixels`
+    valid pixels the map is returned unchanged.
+
+    Returns:
+        (aligned k_learned, integer offset that was added)
+    """
+    valid = np.isfinite(k_learned) & np.isfinite(k_reference)
+    if mask is not None:
+        valid &= mask
+    if valid.sum() < min_pixels:
+        return k_learned, 0
+    offset = int(np.round(np.median(k_reference[valid] - k_learned[valid])))
+    return (k_learned + offset if offset else k_learned), offset
+
+
 @dataclass
 class HybridUnwrapperConfig:
     """Configuration for `HybridUnwrapper`.
@@ -242,6 +269,7 @@ class HybridUnwrapperConfig:
     merge_strategy: str = "confidence_weighted"
     fallback_to_snaphu: bool = True
     fallback_to_pyunwrap: bool = True
+    align_offset: bool = True  # shift the network's k onto SNAPHU's by a whole-cycle constant
 
     def __post_init__(self) -> None:
         if not (0.0 <= self.low_coherence_threshold <= self.high_coherence_threshold <= 1.0):
@@ -578,6 +606,14 @@ class HybridUnwrapper:
             grad_y, grad_x = np.gradient(classical_unwrapped_c)
             gradient = np.sqrt(grad_y**2 + grad_x**2)
         regime = self.classify_regimes(coherence_c, gradient=gradient)
+
+        if self.config.align_offset:
+            trust = regime == REGIME_CLASSICAL
+            if trust.sum() < 16:
+                trust = classical_reliability_c > 0.5
+            k_learned, self.last_offset = align_ambiguity_offset(k_learned, k_classical, trust)
+        else:
+            self.last_offset = 0
 
         if self.config.merge_strategy == "hard_switch":
             k_merged = np.where(regime == REGIME_CLASSICAL, k_classical, k_learned)

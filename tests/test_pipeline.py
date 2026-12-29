@@ -207,6 +207,47 @@ class TestTileMergingNoArtifacts:
 
 
 @pytest.mark.slow
+class TestTileOffsetAlignment:
+    """The ambiguity k is only defined up to a constant per tile, so tiles
+    must be shifted onto each other by whole cycles before blending."""
+
+    @staticmethod
+    def _merge_with_shifted_tiles(align: bool) -> tuple[np.ndarray, np.ndarray]:
+        size = 96
+        yy, xx = np.mgrid[:size, :size]
+        truth = np.round(3 * np.sin(xx / 20.0) + 2 * np.cos(yy / 17.0)).astype(np.float32)
+        # The stub reads the true k from the first channel and adds a
+        # different whole-cycle constant to every tile.
+        rasters = NormalizedRasters(
+            wrapped_phase=truth,
+            coherence=np.ones_like(truth),
+            amplitude=np.ones_like(truth),
+        )
+        unwrapper = PhaseUnwrapper(
+            model=AmbiguityNet(pretrained=False, k_max=10.0),
+            device="cpu",
+            align_tile_offsets=align,
+        )
+        shifts = iter([0, 3, -2, 5, -4, 1, 2, -3, 4])
+
+        def _shifted_tile(x: np.ndarray) -> TileInferenceResult:
+            zeros = np.zeros_like(x[0])
+            return TileInferenceResult(k_hat=x[0] + next(shifts), residue_prob=zeros, k_std=zeros)
+
+        unwrapper._run_tile = _shifted_tile  # type: ignore[method-assign]
+        k_merged, _, _ = unwrapper._merge_tiles(truth.shape, 48, 24, rasters)
+        return k_merged, truth
+
+    def test_whole_cycle_tile_shifts_are_removed(self):
+        k_merged, truth = self._merge_with_shifted_tiles(align=True)
+        # The first tile has shift 0, so it sets the common reference.
+        np.testing.assert_allclose(k_merged, truth, atol=1e-6)
+
+    def test_shifts_remain_when_alignment_is_off(self):
+        k_merged, truth = self._merge_with_shifted_tiles(align=False)
+        assert np.abs(k_merged - truth).max() >= 1.0
+
+
 class TestMCDropoutUncertainty:
     """Integration test for real Monte Carlo Dropout uncertainty through the
     full PhaseUnwrapper path (see AmbiguityNet's dropout_rate and
