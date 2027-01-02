@@ -15,8 +15,8 @@ pip install -e ".[hf]"
 ```
 
 :::{important}
-Version 0.1.4 on PyPI can leave cycle jumps in scenes that have an empty corner and are larger than 256 × 256 pixels. The source
-version has the correction. See [Known issues](../reference/known-issues.md#tiles-next-to-an-empty-area).
+Use version 0.1.5 or newer. Version 0.1.4 can leave cycle jumps in scenes that have an empty corner and are larger than 256 × 256
+pixels. See [Known issues](../reference/known-issues.md#tiles-next-to-an-empty-area).
 :::
 
 Check the installation:

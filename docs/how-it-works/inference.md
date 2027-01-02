@@ -42,7 +42,7 @@ If some tiles do not touch the rest on real data, pyunwrap gives a warning. Thei
 the data do not contain.
 
 :::{note}
-In version 0.1.4 on PyPI the joining could compare tiles over empty pixels. On a simulated scene with an empty corner that left
+In version 0.1.4 the joining could compare tiles over empty pixels. On a simulated scene with an empty corner that left
 85.69 % correct cycles, and the corrected joining 99.93 %. Scenes up to 256 × 256 pixels are not affected.
 :::
 

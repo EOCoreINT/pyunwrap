@@ -8,18 +8,9 @@ once it reaches `1.0`.
 
 ## [Unreleased]
 
-## [0.1.4]
+## [0.1.5]
 
 ### Fixed
-- **Tiles are aligned by whole cycles before blending.** The ambiguity `k`
-  is only defined up to a constant per tile, so blending unaligned tiles
-  could leave cycle jumps at the seams. `PhaseUnwrapper` now shifts each
-  tile onto its already-merged neighbours (rounded median over the
-  overlap). Set `align_tile_offsets=False` for the earlier behaviour.
-- **`HybridUnwrapper` aligns the network's cycles with SNAPHU's before
-  merging**, using the pixels routed to the classical method (new
-  `align_ambiguity_offset`). Set `align_offset=False` in
-  `HybridUnwrapperConfig` for the earlier behaviour.
 - **Scenes with an empty corner are joined correctly.** `predict_k_tiled`
   compared tiles over no data when they shared few coherent pixels, which
   could leave cycle jumps between tiles. It now compares tiles only where
@@ -34,6 +25,19 @@ once it reaches `1.0`.
 ### Changed
 - The Valais site now covers June to October 2025, inside the EGMS
   2020-2025 release, so that EGMS can be used as a reference.
+
+## [0.1.4]
+
+### Fixed
+- **Tiles are aligned by whole cycles before blending.** The ambiguity `k`
+  is only defined up to a constant per tile, so blending unaligned tiles
+  could leave cycle jumps at the seams. `PhaseUnwrapper` now shifts each
+  tile onto its already-merged neighbours (rounded median over the
+  overlap). Set `align_tile_offsets=False` for the earlier behaviour.
+- **`HybridUnwrapper` aligns the network's cycles with SNAPHU's before
+  merging**, using the pixels routed to the classical method (new
+  `align_ambiguity_offset`). Set `align_offset=False` in
+  `HybridUnwrapperConfig` for the earlier behaviour.
 
 ## Earlier development
 

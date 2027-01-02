@@ -172,8 +172,8 @@ cd pyunwrap
 pip install -e ".[hf]"        # adds huggingface_hub and safetensors for the pretrained model
 ```
 
-The package is also on PyPI as `pyunwrap-insar` (the importable module is `pyunwrap`); the released model's code
-described here requires the source version until the next PyPI release. PyTorch with CUDA is recommended:
+The package is also on PyPI as `pyunwrap-insar` (the importable module is `pyunwrap`). Use version 0.1.5 or newer;
+0.1.4 can leave cycle jumps in large scenes that have an empty corner. PyTorch with CUDA is recommended:
 inference runs on a CPU, but test-time augmentation makes it slow there.
 
 | Extra | Adds | Use case |
