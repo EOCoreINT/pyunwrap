@@ -212,7 +212,7 @@ def evaluate_stratified(
     easy tiles in the overall average. Stratified tracking makes this kind
     of regime-specific regression visible during training itself, not just
     discoverable after the fact via a separate downstream benchmark. See
-    `docs/experiments.md`'s Experiment 3 for the full story.
+    `docs/results/first-generation.md`'s Experiment 3 for the full story.
 
     Args:
         model: The `AmbiguityNet` to evaluate.
@@ -580,7 +580,7 @@ class Trainer:
                 original sequential curriculum was found to cause
                 catastrophic forgetting of easy-tier performance once the
                 hardest stage took over every epoch -- see
-                `docs/experiments.md`, Experiment 3). `None` (the default)
+                `docs/results/first-generation.md`, Experiment 3). `None` (the default)
                 preserves the original `use_curriculum` behavior exactly,
                 with zero change to existing training runs.
 
@@ -986,7 +986,7 @@ def build_argparser() -> argparse.ArgumentParser:
             "Use fixed-proportion easy/moderate/hard curriculum replay (with automatic "
             "forgetting detection) instead of the original sequential 3-stage curriculum. "
             "See pyunwrap.training.curriculum.CurriculumReplayConfig for the underlying "
-            "defaults and docs/experiments.md for why this exists."
+            "defaults and docs/results/first-generation.md for why this exists."
         ),
     )
     parser.add_argument(

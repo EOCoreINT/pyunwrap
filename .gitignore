@@ -64,3 +64,7 @@ assets/*.html
 
 # Local test scratch space
 /tmp_test_data/
+
+# Documentation build
+docs/api/
+docs/_build/

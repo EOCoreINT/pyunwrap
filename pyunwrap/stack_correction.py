@@ -291,7 +291,7 @@ def closure_correct(
 
     K: (P, H, W) cycle maps (any unwrapper); psi: wrapped phases; pairs: (d1, d2) per map.
     risk: optional (P, H, W) in [0, 1], the network's risk (e.g. 1 - (1 - error head) * TTA vote share); used only
-          to break ties closure cannot break (pairs rated risky are cheaper to change).
+    to break ties closure cannot break (pairs rated risky are cheaper to change).
     prior: optional (P, H, W) second-opinion cycle maps (e.g. SNAPHU); its per-region offset becomes d_p.
     triplets: restrict the correction to these index triplets (for the held-out-triplet test).
 

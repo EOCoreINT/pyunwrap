@@ -26,6 +26,9 @@ once it reaches `1.0`.
   there is data, and warns when parts of a scene do not touch.
 
 ### Added
+- New documentation site in the style of pygeofetch: guides, results, the
+  method, a reference for every function, and examples that are run and
+  compared with the page (`docs/tools/run_examples.py`).
 - Groningen site in `pyunwrap.sites`.
 
 ### Changed
@@ -106,7 +109,7 @@ once it reaches `1.0`.
   sequential 3-stage curriculum. Every epoch draws a fixed-proportion
   mixture of easy/moderate/hard tiles instead of a strict stage handoff,
   directly targeting the catastrophic-forgetting failure mode documented
-  in `docs/experiments.md`'s Experiment 3 (easy tiles are never fully
+  in `docs/results/first-generation.md`'s Experiment 3 (easy tiles are never fully
   absent from training, regardless of how far along the schedule is).
   Includes automatic forgetting detection (trend-based and absolute-
   threshold triggers) that increases the easy-replay fraction -- taking
@@ -136,7 +139,7 @@ once it reaches `1.0`.
   documentation-build feasibility, including a real SNAPHU benchmark
   comparison and a real `evaluate_stratified` demonstration. Includes an
   honest, unresolved discrepancy reported directly rather than hidden: the
-  catastrophic-forgetting effect documented in `docs/experiments.md`'s
+  catastrophic-forgetting effect documented in `docs/results/first-generation.md`'s
   Experiment 3 **does not cleanly replicate** at this notebook's smaller
   scale/different seed, which the notebook argues is itself an important
   finding about the fragility of single-run ML conclusions. Ships with
@@ -149,7 +152,7 @@ once it reaches `1.0`.
   addition to the overall aggregate. On by default (`Trainer`'s
   `stratified_validation=True`), exposed via the CLI as
   `--no-stratified-validation` to disable. Directly motivated by
-  Experiment 3 in `docs/experiments.md`: a real 74% regression on
+  Experiment 3 in `docs/results/first-generation.md`: a real 74% regression on
   easy-tier scenes was invisible in the aggregate `val_rmse` throughout
   that entire training run, because improvement on the (numerically
   larger) hard-tile errors outweighed it in the average. The per-tile
@@ -158,7 +161,7 @@ once it reaches `1.0`.
   training-time curriculum filtering and validation-time reporting share
   one implementation rather than two that could silently drift apart --
   verified identical via a dedicated test, not just asserted.
-- **Experiment 3** (`docs/experiments.md`): retrained with the LR-restart
+- **Experiment 3** (`docs/results/first-generation.md`): retrained with the LR-restart
   fix (identical seed/data/hyperparameters to Experiment 1's checkpoint,
   scheduler only difference) and reran the SNAPHU benchmark for a
   controlled before/after comparison. The fix improves 6 of 7 benchmark
@@ -185,9 +188,9 @@ once it reaches `1.0`.
   essentially no room to adapt to the harder data. `Trainer` uses this new
   scheduler by default whenever curriculum learning is enabled; verified
   (not just argued) to be byte-identical to the old single-cycle schedule
-  when it isn't. See [`docs/experiments.md`](docs/experiments.md) for the
+  when it isn't. See [`docs/results/first-generation.md`](https://pyunwrap.readthedocs.io/en/latest/results/first-generation.html) for the
   full before/after loss curves and reasoning.
-- **`docs/experiments.md`**: a real-findings page documenting the full
+- **`docs/results/first-generation.md`**: a real-findings page documenting the full
   60-epoch curriculum run and a fair, offset-corrected benchmark against
   SNAPHU across seven scenes of increasing difficulty. Honest headline:
   SNAPHU still wins on every scene tested. The finding worth keeping:

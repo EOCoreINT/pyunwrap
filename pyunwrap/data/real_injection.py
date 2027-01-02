@@ -6,7 +6,7 @@ Strategy 1: a real-data + synthetic-injection training pipeline.
 
 Training exclusively on `pyunwrap.synthetic.generator`'s fully synthetic
 scenes is a real, documented limitation of this project (see
-`docs/experiments.md` and the README's "Project status" section): real SAR
+`docs/results/first-generation.md` and the README's "Project status" section): real SAR
 imagery has sensor-specific speckle statistics, real atmospheric artifacts,
 and real decorrelation patterns that a synthetic generator only
 approximates. This module builds training samples a different way: start
@@ -149,8 +149,9 @@ class RealSyntheticInjectionConfig:
 
     Raises:
         ValueError: If the three split fractions don't sum to `1.0`, if any
-            is negative, if `min_coherence_for_background >
-            max_coherence_for_background`, or if `block_size < 1`.
+            is negative, if
+            `min_coherence_for_background > max_coherence_for_background`,
+            or if `block_size < 1`.
     """
 
     inject_mogi: bool = True
