@@ -15,7 +15,7 @@ Two distinct mechanisms live here:
    one. Simple, and mirrors common curriculum-learning practice, but a
    real training run found it can cause the network to catastrophically
    forget the easy regime once the hardest stage dominates every
-   subsequent epoch (see `docs/experiments.md`, Experiment 3) -- easy
+   subsequent epoch (see `docs/results/first-generation.md`, Experiment 3) -- easy
    tiles are entirely absent from every stage-3 epoch's training data.
 
 2. **Curriculum replay** (`CurriculumReplayIndex` / `CurriculumReplayConfig`,
@@ -176,7 +176,7 @@ class CurriculumIndex:
     by this class): once training reaches stage 3, easy tiles are entirely
     absent from every subsequent epoch's training data, which a real
     training run showed can cause the network to forget how to perform
-    well on them (see `docs/experiments.md`, Experiment 3). Use
+    well on them (see `docs/results/first-generation.md`, Experiment 3). Use
     `CurriculumReplayIndex` (via `Trainer`'s `curriculum_replay_config`) if
     that matters for your use case.
     """
@@ -425,7 +425,7 @@ class CurriculumReplayIndex:
         data is reduced before moderate data, since hard-tile
         overrepresentation is the mechanism actually implicated in the
         forgetting failure mode this class exists to prevent (see
-        `docs/experiments.md`, Experiment 3).
+        `docs/results/first-generation.md`, Experiment 3).
 
         Args:
             epoch: Current 1-indexed epoch number, recorded for the

@@ -82,16 +82,16 @@ the measured interferogram exactly; the network only has to get the integer righ
 **Train on a simulator calibrated to real data.** The network is trained on 16 000 simulated 256 × 256 tiles
 (40 m pixels, 20 looks, C-band) with subsidence and uplift, turbulent atmosphere, orbit ramps and decorrelation
 noise. The simulator's settings are calibrated so that its phase texture matches real Sentinel-1 windows, and
-real deformation patterns are transplanted into simulated tiles. Labels stay exact, because the truth is known
-in simulation.
+half of the tiles borrow the coherence and amplitude pattern of a real window. Labels stay exact, because the
+truth is known in simulation.
 
 **Ask 16 times.** At inference each tile is also predicted rotated, mirrored and with the phase sign flipped. The
 16 answers are aligned and the median is kept (test-time augmentation). How many of them agree is itself a
 measure of confidence.
 
 **Send each pixel to the best solver.** The coherence is measured from the phase itself. Where it is below 0.15
-the network's answer is used; elsewhere SNAPHU's. The threshold was chosen on a separate selection window, not
-on the test data.
+the network's answer is used; elsewhere SNAPHU's. The threshold was chosen on 200 simulated validation tiles,
+not on the test data.
 
 **Give every pixel a trust level.** The network's error head, the vote of the 16 views and, where a stack is
 available, triplet closure (do the cycles of three pairs add up?) are combined into three levels: *trusted*,
@@ -172,8 +172,8 @@ cd pyunwrap
 pip install -e ".[hf]"        # adds huggingface_hub and safetensors for the pretrained model
 ```
 
-The package is also on PyPI as `pyunwrap-insar` (the importable module is `pyunwrap`); the released model's code
-described here requires the source version until the next PyPI release. PyTorch with CUDA is recommended:
+The package is also on PyPI as `pyunwrap-insar` (the importable module is `pyunwrap`). Use version 0.1.5 or newer;
+0.1.4 can leave cycle jumps in large scenes that have an empty corner. PyTorch with CUDA is recommended:
 inference runs on a CPU, but test-time augmentation makes it slow there.
 
 | Extra | Adds | Use case |
@@ -311,12 +311,13 @@ The package also contains the first generation of tools the research grew from, 
   residues, Nyquist violations, uncertainty calibration, interactive maps and an HTML report.
 
 > [!NOTE]
-> Benchmarks in [`docs/experiments.md`](https://github.com/EOCoreINT/pyunwrap/blob/main/docs/experiments.md) come from that first generation and had no
+> Benchmarks in the [first-generation experiments](https://pyunwrap.readthedocs.io/en/latest/results/first-generation.html) come from that first generation and had no
 > *no unwrapping* baseline. Their low-coherence conclusions are superseded by the results above.
 
 ## Documentation and tests
 
-The documentation site is built with Sphinx (`docs/`) for [pyunwrap.readthedocs.io](https://pyunwrap.readthedocs.io).
+The full documentation, with guides, results, the method and every function, is at
+[pyunwrap.readthedocs.io](https://pyunwrap.readthedocs.io). It is built with Sphinx from `docs/`.
 
 ```bash
 pip install -e ".[docs]" && sphinx-build -b html docs docs/_build/html

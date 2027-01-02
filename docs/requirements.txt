@@ -1,0 +1,9 @@
+# Only what the documentation build needs. PyTorch and the other heavy packages are mocked in conf.py.
+sphinx>=8.2
+sphinx-book-theme>=1.4
+myst-parser>=2.0
+sphinx-copybutton>=0.5
+sphinx-design>=0.6
+sphinx-reredirects>=0.1.5
+numpy>=1.24
+scipy>=1.11

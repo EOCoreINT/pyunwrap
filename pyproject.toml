@@ -85,15 +85,12 @@ snaphu = [
     # fine-tuning datasets Trainer's finetune_dataset expects.
 ]
 docs = [
-    "sphinx>=7.0",
-    "sphinx-rtd-theme>=2.0",
+    "sphinx>=8.2; python_version >= '3.11'",  # the site is built with Python 3.12
+    "sphinx-book-theme>=1.4; python_version >= '3.11'",
     "myst-parser>=2.0",
     "sphinx-copybutton>=0.5",
-    "sphinx-autodoc-typehints>=1.25",
-    "sphinx-design>=0.5",
-    "nbsphinx>=0.9",  # renders the pre-executed example notebooks; requires
-    # a system 'pandoc' install (not a pip package) -- see .readthedocs.yaml's
-    # apt_packages for the hosted build, or `apt install pandoc` locally.
+    "sphinx-design>=0.6",
+    "sphinx-reredirects>=0.1.5",
 ]
 
 all = [

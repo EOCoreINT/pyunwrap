@@ -1,19 +1,121 @@
-/* Small, deliberate tweaks on top of the sphinx_rtd_theme -- not a redesign. */
+/* Small additions to sphinx-book-theme. Colours come from the theme, so light and
+   dark modes both work. */
 
-/* Give the sidebar logo a bit of breathing room (RTD theme's logo lives
-   inside the side-nav search block, not a dedicated .sidebar-logo class
-   like Furo used). */
-.wy-side-nav-search img.logo {
-  max-width: 72px;
-  margin: 1rem auto 0.5rem auto;
+/* No motion anywhere, including the theme's own fades and smooth scrolling. */
+*, *::before, *::after { animation: none !important; transition: none !important; }
+html { scroll-behavior: auto !important; }
+
+.navbar-brand.logo img { max-height: 90px; }
+
+/* API pages: field headings as bands, [source] on the right */
+dl.py dl.field-list > dt { background: var(--pst-color-surface); padding: .2rem .5rem; }
+dl.py .viewcode-link { float: right; font-size: .9em; }
+
+/* Figures */
+article.bd-article figure { text-align: center; }
+article.bd-article figure img { max-width: 100%; height: auto; border-radius: 4px; cursor: zoom-in; }
+article.bd-article figure figcaption { text-align: left; font-size: .9rem; }
+.gf-tag { display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: .05rem .45rem; border-radius: 4px; margin-right: .4rem; vertical-align: middle; }
+.gf-tag.real { background: #e6f4ea; color: #1e7a3c; }
+.gf-tag.synthetic { background: #fff3d6; color: #8a5a00; }
+html[data-theme="dark"] .gf-tag.real { background: #17321f; color: #7bd89a; }
+html[data-theme="dark"] .gf-tag.synthetic { background: #3a2f12; color: #f0c35a; }
+
+/* Click a figure to enlarge it */
+.gf-lightbox { position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.82); display: flex; align-items: center; justify-content: center; cursor: zoom-out; }
+.gf-lightbox img { max-width: 94vw; max-height: 92vh; background: #fff; }
+
+/* Header buttons and the language menu stay on one line */
+.header-article-items__end { display: flex; flex-wrap: nowrap; align-items: center; }
+.gf-lang .dropdown-toggle::after { display: none; }
+.gf-lang .dropdown-toggle { color: var(--pst-color-text-muted); }
+
+/* Attributes without a description take one line */
+dl.py > dd:empty { margin: 0; padding: 0; }
+dl.py:has(> dd:empty) { margin-bottom: .6rem; }
+
+/* ---- Fit the screen ------------------------------------------------------- */
+/* Use the full window, as the page list and the contents list have fixed widths. */
+.bd-container__inner, .bd-page-width { max-width: 100%; }
+.bd-main .bd-content { justify-content: space-between; }
+.bd-main .bd-content .bd-article-container { max-width: 84rem; }
+
+/* Headings: one step smaller, and the same weight at every level */
+article.bd-article h1 { font-size: 2.4rem; }
+article.bd-article h2 { font-size: 1.85rem; margin-top: 2.6rem; }
+article.bd-article h3 { font-size: 1.4rem; font-weight: 500; margin-top: 2rem; }
+article.bd-article h4 { font-size: 1.15rem; font-weight: 600; }
+
+/* The contents list on the right wraps instead of scrolling sideways */
+.bd-sidebar-secondary { overflow-x: hidden; }
+.bd-sidebar-secondary .nav-link, .bd-sidebar-secondary .nav-link code { white-space: normal; overflow-wrap: anywhere; }
+
+/* Wide tables and equations scroll inside their own box, never the page */
+article.bd-article .pst-scrollable-table-container { max-width: 100%; overflow-x: auto; }
+article.bd-article div.math { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+/* Long code names may break across lines (the theme keeps them on one line) */
+article.bd-article :not(pre) > code, article.bd-article :not(pre) > code .pre, article.bd-article em, article.bd-article dt.sig,
+.bd-sidebar-secondary .pre { white-space: normal; overflow-wrap: anywhere; }
+/* ... but not inside tables, which scroll, so short names stay whole */
+article.bd-article td > code .pre, article.bd-article td > p > code .pre { overflow-wrap: break-word; }
+/* The index: one column on small screens, names wrap */
+table.indextable { table-layout: fixed; width: 100%; }
+table.indextable td { overflow-wrap: anywhere; }
+@media (max-width: 60rem) { table.indextable td { display: block; width: 100% !important; } }
+
+/* Cards: centred title with an icon */
+.gf-cards .sd-card { border-radius: 4px; }
+.gf-cards .sd-card-body { text-align: center; padding: 1.1rem 1rem; }
+.gf-cards .sd-card-title { margin-bottom: .5rem; }
+.gf-cards .sd-card-title svg { margin-right: .5rem; vertical-align: -.2em; }
+.gf-cards .sd-card-text { margin-bottom: 0; }
+
+/* Steps: plain rows, the name on the left and what it does on the right */
+.gf-steps { list-style: none; margin: 1.2rem 0 1.8rem; padding: 0 !important; border-top: 1px solid var(--pst-color-border); }
+.gf-steps > li { position: relative; margin: 0; padding: .6rem 0 .6rem 14rem; border-bottom: 1px solid var(--pst-color-border); }
+.gf-steps > li > b { position: absolute; left: 0; width: 13rem; font-weight: 600; }
+@media (max-width: 48rem) {
+  .gf-steps > li { padding-left: 0; }
+  .gf-steps > li > b { position: static; display: block; width: auto; }
 }
 
-/* Keep code blocks from feeling cramped in narrow content columns. */
-.highlight pre {
-  font-size: 0.85rem;
+@media (max-width: 40rem) {
+  article.bd-article h1 { font-size: 2rem; }
+  article.bd-article h2 { font-size: 1.55rem; }
+  article.bd-article h3 { font-size: 1.25rem; }
 }
+/* Long module names in headings wrap on a phone */
+article.bd-article :is(h1, h2, h3, h4) { overflow-wrap: anywhere; }
+/* API pages: parameter lists never grow wider than the column */
+article.bd-article dl.field-list { grid-template-columns: minmax(0, 1fr); }
+article.bd-article dl.py, article.bd-article dl.py dd, article.bd-article dl.field-list > dd { min-width: 0; overflow-wrap: anywhere; }
+article.bd-article dt.sig :is(span, em, .pre) { white-space: normal; overflow-wrap: anywhere; }
+article.bd-article { overflow-x: clip; }
 
-/* Nyquist/phase equations read better with a touch more line height. */
-article p, article li, .rst-content p, .rst-content li {
-  line-height: 1.6;
+/* Python without outputs: the same box, without a number */
+article.bd-article div.highlight-python:not(.gf-in) div.highlight pre { border: 1px solid var(--pst-color-text-muted); border-radius: 2px;
+  padding: .55rem .7rem; }
+
+/* ---- Notebook-style examples: numbered input, real output underneath -------- */
+article.bd-article { counter-reset: gf-cell; }
+.gf-in, .gf-out, .gf-print, img.gf-shot { margin-left: 3.6rem !important; }
+.gf-in, .gf-out { position: relative; }
+.gf-in { counter-increment: gf-cell; margin-top: 1.4rem !important; margin-bottom: 0 !important; }
+.gf-in::before, .gf-out::before { content: "[" counter(gf-cell) "]:"; position: absolute; right: calc(100% + .5rem); top: .6rem;
+  font: .85rem/1.5 var(--pst-font-family-monospace); color: #0b6e99; }
+.gf-out::before { color: #b0480e; top: .35rem; }
+html[data-theme="dark"] .gf-in::before { color: #4fc3dc; }
+html[data-theme="dark"] .gf-out::before { color: #ff9d76; }
+:is(.gf-in, .gf-out, .gf-print, img.gf-shot) + :not(.gf-out, .gf-print, .gf-shot) { margin-top: 1.4rem; }
+.gf-in div.highlight pre { margin: 0; padding: .55rem .7rem; border: 1px solid var(--pst-color-text-muted); border-radius: 2px; }
+.gf-out, .gf-print { margin-top: 0 !important; margin-bottom: 0 !important; }
+.gf-out div.highlight, .gf-print div.highlight { background: none; }
+.gf-out div.highlight pre, .gf-print div.highlight pre { margin: 0; padding: .35rem .3rem; border: 0; background: none;
+  color: var(--pst-color-text-base); font-size: .8rem; line-height: 1.35; max-height: 26rem; overflow: auto; }
+img.gf-shot { display: block; margin-top: .6rem; max-width: calc(100% - 3.6rem); }
+@media (max-width: 48rem) {
+  .gf-in, .gf-out, .gf-print, img.gf-shot { margin-left: 0 !important; max-width: 100%; }
+  .gf-in { padding-top: 1.5rem; }
+  .gf-in::before { right: auto; left: 0; top: 0; }
+  .gf-out::before { content: none; }
 }

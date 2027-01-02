@@ -67,8 +67,8 @@ class SyntheticSample:
         wrapped_phase: Wrapped interferometric phase, radians, in (-pi, pi].
         unwrapped_phase: True unwrapped phase, radians (ground truth). This is
             the *actually observed* phase (physical signal + decorrelation
-            noise) before wrapping -- i.e. exactly what `wrapped_phase + 2*pi
-            * ambiguity` reconstructs. It intentionally includes noise: phase
+            noise) before wrapping, exactly what
+            `wrapped_phase + 2*pi * ambiguity` reconstructs. It intentionally includes noise: phase
             unwrapping resolves the 2*pi ambiguity of the observed signal, it
             does not denoise it. The noise-free signal is available separately
             in `components["clean_phase"]`.

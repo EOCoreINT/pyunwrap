@@ -153,7 +153,7 @@ class SmoothnessConfig:
             wherever `coherence <= coherence_threshold` (low-coherence
             regions are exactly where genuine unmodeled sharp
             structure/noise is expected -- see this project's own
-            `docs/experiments.md` and README for why "low coherence" is a
+            `docs/results/first-generation.md` and README for why "low coherence" is a
             named target failure mode, not a region to smooth away).
         coherence_threshold: Threshold used by
             `apply_in_high_coherence_only`.
