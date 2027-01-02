@@ -8,10 +8,11 @@ coherence is low and classical unwrapping struggles, and it tells you which part
 pip install "pyunwrap-insar[hf]"
 ```
 
-:::{figure} /figures/31_method_flow.png
+:::{figure} /_static/img/method-flow.webp
 :alt: A calibrated simulator trains AmbiguityNet. An interferogram goes into the network, which predicts the cycles. Where coherence is below 0.15 the network is used, elsewhere SNAPHU. The result is the wrapped phase plus two pi k, with a trust level per pixel.
 
 From an interferogram to an unwrapped phase with a trust level. The network is used where coherence is low, and SNAPHU elsewhere.
+The small pictures are illustrations, not results.
 :::
 
 ## Overview
