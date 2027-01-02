@@ -4,7 +4,7 @@ Behaviour that may surprise you, and the limits of the method. Each issue was ch
 
 | Area | Issue | Affects |
 |---|---|---|
-| Joining | [Tiles next to an empty area](#tiles-next-to-an-empty-area) | Version 0.1.4 on PyPI, scenes larger than 256 × 256 |
+| Joining | [Tiles next to an empty area](#tiles-next-to-an-empty-area) | Version 0.1.4, scenes larger than 256 × 256. Corrected in 0.1.5 |
 | Access | [The model is private](#the-model-is-private) | Everyone without access |
 | Names | [Several hybrids](#several-hybrids) | `HybridUnwrapper` |
 | Command line | [No command for the released model](#no-command-for-the-released-model) | `pyunwrap-unwrap` |
@@ -17,7 +17,13 @@ tiles.
 
 **Cause.** Tiles were sometimes compared over pixels without data, where the prediction has no meaning.
 
-**What to do.** Install the source version, which has the correction:
+**What to do.** Use version 0.1.5 or newer:
+
+```bash
+pip install --upgrade "pyunwrap-insar[hf]>=0.1.5"
+```
+
+If PyPI does not offer 0.1.5 yet, install the source version:
 
 ```bash
 pip install "pyunwrap-insar[hf] @ git+https://github.com/EOCoreINT/pyunwrap.git"
