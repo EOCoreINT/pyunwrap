@@ -40,6 +40,7 @@ import itertools
 import json
 import math
 import time
+import warnings
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -375,6 +376,46 @@ def _tile_starts(n, t, stride):
     return s if s[-1] == n - t else s + [n - t]
 
 
+def join_tiles(kt, boxes, tile, good, seen):
+    """Whole-cycle offset of every tile, and the number of tiles that cannot be joined to the largest group.
+
+    kt: k of each tile; boxes: their (row, column) starts; good: coherent cells; seen: cells with data. Two tiles are
+    compared by the most common difference on their shared coherent cells. The largest overlaps are joined first,
+    anywhere in the scene, so an empty or noisy corner does not matter. Overlaps with few coherent cells are used
+    last, on their cells with data, never on no data: the network's k means nothing there. Tiles without any data
+    are left out."""
+    edges = []
+    for a in range(len(boxes)):
+        for b in range(a + 1, len(boxes)):
+            (r1, c1), (r2, c2) = boxes[a], boxes[b]
+            y0, y1, x0, x1 = max(r1, r2), min(r1, r2) + tile, max(c1, c2), min(c1, c2) + tile
+            if y1 <= y0 or x1 <= x0:
+                continue
+            ok = good[y0:y1, x0:x1]
+            coherent = bool(ok.sum() > 200)
+            if not coherent:
+                ok = seen[y0:y1, x0:x1]
+                if ok.sum() < 16:
+                    continue
+            d = (
+                kt[a][y0 - r1 : y1 - r1, x0 - c1 : x1 - c1]
+                - kt[b][y0 - r2 : y1 - r2, x0 - c2 : x1 - c2]
+            )[ok]
+            edges.append((coherent, int(ok.sum()), a, b, ri.mode_offset(d)))
+    edges.sort(reverse=True)
+    used = [t for t, (r, c) in enumerate(boxes) if seen[r : r + tile, c : c + tile].any()]
+    group, members, offset = {t: t for t in used}, {t: [t] for t in used}, dict.fromkeys(used, 0)
+    for _, _, a, b, d in edges:
+        ga, gb = group[a], group[b]
+        if ga != gb:
+            shift = offset[a] + d - offset[b]
+            for t in members.pop(gb):
+                group[t] = ga
+                offset[t] += shift
+                members[ga].append(t)
+    return offset, len(used) - max((len(m) for m in members.values()), default=0)
+
+
 def predict_k_tiled(
     model,
     x,
@@ -389,8 +430,8 @@ def predict_k_tiled(
     """`predict_k` for scenes larger than the training windows: each scene is cut into overlapping tile x tile
     windows (the size the network was trained on), and the tiles are stitched to EACH OTHER, with no classical
     unwrapper: a tile's offset is the most common cycle difference with an already placed neighbour on their
-    shared cells of measured coherence >= stitch_coherence (channel 1 of x); the largest shared areas are joined
-    first (a maximum spanning tree from tile 0). Every pixel takes k, p (and votes) from the tile whose centre is
+    shared cells of measured coherence >= stitch_coherence (channel 1 of x; 0 = no data); the largest shared areas
+    are joined first, wherever they are (see `join_tiles`). Every pixel takes k, p (and votes) from the tile whose centre is
     nearest. Run whole, a larger scene can get a one cycle step across it (on Vienna, 372 x 495 cells: up to 38 %
     of cells one cycle off, failing closure three times as often as SNAPHU; tiled: fewer failures than SNAPHU).
     As with any unwrapping, the result is defined up to one constant per scene."""
@@ -409,8 +450,8 @@ def predict_k_tiled(
         xq[:, :H, :W] = x[n]
         good = np.zeros((Hq, Wq), bool)
         good[:H, :W] = x[n, 1] >= stitch_coherence
-        inside = np.zeros((Hq, Wq), bool)
-        inside[:H, :W] = True
+        seen = np.zeros((Hq, Wq), bool)
+        seen[:H, :W] = x[n, 1] > 0  # the measured coherence is 0 on no data, and only there
         out = predict_k(
             model,
             np.stack([xq[:, r : r + tile, c : c + tile] for r, c in boxes]),
@@ -421,30 +462,13 @@ def predict_k_tiled(
             tile=None,
         )
         kt, pt, vt = out
-        edges = []
-        for a in range(len(boxes)):
-            for b in range(a + 1, len(boxes)):
-                (r1, c1), (r2, c2) = boxes[a], boxes[b]
-                y0, y1, x0, x1 = max(r1, r2), min(r1, r2) + tile, max(c1, c2), min(c1, c2) + tile
-                if y1 <= y0 or x1 <= x0:
-                    continue
-                ok = good[y0:y1, x0:x1]
-                if ok.sum() < 200:  # too few coherent shared cells: all of them
-                    ok = inside[y0:y1, x0:x1]
-                d = (
-                    kt[a][y0 - r1 : y1 - r1, x0 - c1 : x1 - c1]
-                    - kt[b][y0 - r2 : y1 - r2, x0 - c2 : x1 - c2]
-                )[ok]
-                if d.size:
-                    edges.append((int(ok.sum()), a, b, ri.mode_offset(d)))
-        off = {0: 0}
-        edges.sort(reverse=True)
-        for _ in range(len(boxes)):
-            for _, a, b, d in edges:
-                if a in off and b not in off:
-                    off[b] = off[a] + d
-                elif b in off and a not in off:
-                    off[a] = off[b] - d
+        off, apart = join_tiles(kt, boxes, tile, good, seen)
+        if apart:
+            warnings.warn(
+                f"{apart} of {len(boxes)} tiles do not overlap the rest of the scene on valid pixels: their "
+                "cycles can differ from it by a constant",
+                stacklevel=2,
+            )
         best = np.full((H, W), np.inf)
         for t, (r, c) in enumerate(boxes):
             h, w = min(tile, H - r), min(tile, W - c)
