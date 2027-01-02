@@ -8,6 +8,21 @@ once it reaches `1.0`.
 
 ## [Unreleased]
 
+## [0.1.5]
+
+### Fixed
+- **Scenes with an empty corner are joined correctly.** `predict_k_tiled`
+  compared tiles over no data when they shared few coherent pixels, which
+  could leave cycle jumps between tiles. It now compares tiles only where
+  there is data, and warns when parts of a scene do not touch.
+
+### Added
+- Groningen site in `pyunwrap.sites`.
+
+### Changed
+- The Valais site now covers June to October 2025, inside the EGMS
+  2020-2025 release, so that EGMS can be used as a reference.
+
 ## [0.1.4]
 
 ### Fixed
@@ -20,17 +35,6 @@ once it reaches `1.0`.
   merging**, using the pixels routed to the classical method (new
   `align_ambiguity_offset`). Set `align_offset=False` in
   `HybridUnwrapperConfig` for the earlier behaviour.
-- **Scenes with an empty corner are joined correctly.** `predict_k_tiled`
-  compared tiles over no data when they shared few coherent pixels, which
-  could leave cycle jumps between tiles. It now compares tiles only where
-  there is data, and warns when parts of a scene do not touch.
-
-### Added
-- Groningen site in `pyunwrap.sites`.
-
-### Changed
-- The Valais site now covers June to October 2025, inside the EGMS
-  2020-2025 release, so that EGMS can be used as a reference.
 
 ## Earlier development
 
