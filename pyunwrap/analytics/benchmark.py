@@ -639,7 +639,7 @@ def generate_regime_report(df: pd.DataFrame) -> str:
     lines.append(
         "This report intentionally does not claim any single method wins "
         "across the board -- see the per-scene breakdown above and "
-        "docs/experiments.md for the evidence this project's own hybrid "
+        "docs/results/first-generation.md for the evidence this project's own hybrid "
         "framing is based on."
     )
     return "\n".join(lines)

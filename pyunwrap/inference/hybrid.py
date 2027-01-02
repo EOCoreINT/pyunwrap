@@ -5,7 +5,7 @@ pyunwrap.inference.hybrid
 Strategy 4: a hybrid, regime-aware phase unwrapper.
 
 This module reframes this project's own goal, based directly on its own
-benchmark evidence (see `docs/experiments.md` and the project's release
+benchmark evidence (see `docs/results/first-generation.md` and the project's release
 notes): `pyunwrap`'s learned model does not beat classical SNAPHU-style
 unwrapping across the board, and there is no evidence it should be
 expected to. It reliably wins in specifically the regime where classical

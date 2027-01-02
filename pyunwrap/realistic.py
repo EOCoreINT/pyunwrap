@@ -1219,7 +1219,7 @@ def triplet_planes(
 
     The ramp is the peak of the 2-D spectrum of the block phasors exp(i Xi) (zero-padded to `pad`), refined on a
     `refine`-times finer grid around it. It is kept only if it explains the closure: resultant after removal
-    |mean exp(i (Xi - ramp))| >= `min_resultant` and at least `min_gain` above the resultant without it (pure
+    `|mean exp(i (Xi - ramp))|` >= `min_resultant` and at least `min_gain` above the resultant without it (pure
     noise peaks at ~3/sqrt(blocks) ~ 0.04 for a 256 px window, and a closure that is already flat gains ~0).
     Returns (planes, info): planes[t] is an (H/block, W/block) array in radians (zero at the block-grid origin;
     the metric removes the constant anyway) or None; info[t] = {"cycles x", "cycles y", "resultant", "gain"}.
